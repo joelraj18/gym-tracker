@@ -584,14 +584,15 @@
   Object.keys(NEW).forEach(function (id) { X[id].alt = X[id].alt.map(row); });
   [SIX, DUMB].forEach(function (days) { days.forEach(function (d) { d.ex.forEach(function (x) { if (Array.isArray(x) && x[1].alt) x[1].alt = x[1].alt.map(row); }); }); });
 
-  /* Corrected takes on the original 3D demos: full lock-outs, straight arms at the start, one arm where the exercise says one arm.
+  /* Corrected takes on the original 3D demos: full lock-outs, straight arms at the start, one arm where the exercise says one arm, bodies on the pads instead of in them.
      All three plans use them (`demo: BETTER` below). The originals are still in gym3d.js: leave out a line here to get one back. */
   var BETTER = {
     "push_up": "classic_push_up", "push_up~0": "incline_push_up", "cable_pushdown~2": "close_push_up",
     "db_overhead_press": "db_shoulder_press", "db_overhead_press~0": "machine_shoulder_press", "db_overhead_press~1": "barbell_ohp",
     "barbell_row": "bent_barbell_row", "barbell_row~0": "tbar_row", "barbell_row~2": "bent_db_row", "wide_pulldown~1": "straight_arm_pulldown",
     "db_rdl": "db_romanian", "db_rdl~0": "barbell_rdl", "hip_thrust": "barbell_hip_thrust", "calf_raise~0": "leg_press_calf", "skullcrusher~1": "close_grip_bench",
-    "cable_curl~1": "preacher_curl", "seated_row": "one_arm_cable_row", "machine_reverse_fly": "one_arm_reverse_fly"
+    "cable_curl~1": "preacher_curl", "seated_row": "one_arm_cable_row", "machine_reverse_fly": "one_arm_reverse_fly",
+    "push_up~2": "machine_chest_press", "cable_pushdown~0": "triceps_dip_machine", "seated_row~1": "one_arm_machine_row", "cable_crunch~1": "decline_crunch"
   };
 
   G.ONLY_ALT = ONLY_ALT;

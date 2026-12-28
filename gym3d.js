@@ -3513,15 +3513,16 @@
         }) });
     };
     MOVES.machine_shoulder_press = function () {
-      var m = MOVES["db_overhead_press~0"](), up = extend(m.k1, { sh: [0, 0.028] }), S = solve(up).J.shoulderL;
+      var m = MOVES["db_overhead_press~0"](), up = extend(m.k1, { sh: [0, 0.028] }), S = solve(up).J.shoulderL, c = [0.42, S[1] + 0.34, -0.46];
       m.k1 = extend(up, { arms: extend(overheadTop(up, 0.20, S[2] + 0.02), { pole: [0.4, -1, 0.1] }) }); m.k0 = armsOf(m.k0, { g: [0.33, S[1] + 0.11, S[2] + 0.09], pole: [0.7, -1, 0.1] }); m.frame = { c: [0, 1.06, 0.05], r: 1.5 };
       m.heat = { p: ["delts"], s: ["triceps", "traps"], h: ["abs", "glutes", "forearms"] };
       cue(m, "front", "Press up until the arms are straight but not slammed locked, don't shrug", ["gripL", "gripR"]);
-      var seat = m.build;
-      m.build = function (scene, M) {                                // the backrest ends below the neck, otherwise the head sinks into it
-        var run = seat(scene, M), tall = gPad(0.38, 0.09, 0.85, 0.025);
-        scene.traverse(function (o) { if (o.geometry === tall) { o.geometry = gPad(0.38, 0.09, 0.56, 0.025); o.translateZ(0.145); } });
-        return run;
+      onLevers(m, c, "arms", true);
+      m.build = function (scene, M) {                                // the backrest ends below the neck, the head stays free
+        var g = new T.Group(); scene.add(g); pressSeat(g, M, 0.34, 0.56, 0.38);
+        mesh(g, gBox(0.80, 0.06, 0.06), M.frame, [0, c[1], c[2]]); mesh(g, gBox(0.6, 0.045, 0.07), M.frame, [0, 0.022, 0.27]);
+        var a = lever(g, M, 1, c, [1, 0, 0]), b = lever(g, M, -1, c, [-1, 0, 0]);
+        return function (K) { a(K.gripL); b(K.gripR); };
       };
       return m;
     };
@@ -3536,8 +3537,14 @@
     MOVES.leg_press_calf = function () {
       var m = MOVES["calf_raise~0"](), al = 40 * DEG, d = [0, Math.sin(al), Math.cos(al)], f0 = [0, d[2], -d[1]], A = add([0, 0.40, 0], add(mul(d, 0.842), [0.075, 0, 0]));
       function legs(deg) { var t = deg * DEG; return { a: A, fdir: add(mul(f0, Math.cos(t)), mul(d, Math.sin(t))), up: add(mul(d, -Math.cos(t)), mul(f0, Math.sin(t))), pole: [0.2, f0[1], f0[2]], toe: Math.max(0, deg) * 0.4 }; }
-      m.k0 = extend(m.k0, { legs: legs(-15) }); m.k1 = extend(m.k1, { legs: legs(38) });
+      m.k0 = extend(m.k0, { legs: legs(-15), neck: [1, 0, 0], head: [4, 0, 0] }); m.k1 = extend(m.k1, { legs: legs(38), neck: [1, 0, 0], head: [4, 0, 0] });
       m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs"] };
+      var sled = m.build;
+      m.build = function (scene, M) {                                // the pads start where the back and the hips end
+        var run = sled(scene, M), back = gPad(0.46, 0.09, 0.95, 0.025), low = gPad(0.46, 0.09, 0.42, 0.025);
+        scene.traverse(function (o) { if (o.geometry === back) o.translateY(-0.119); else if (o.geometry === low) o.translateY(-0.05); });
+        return run;
+      };
       return m;
     };
     /* the pec deck used backwards: chest on the pad, both arms sweep back as one piece with a soft elbow */
@@ -3626,6 +3633,138 @@
           var G = K.gripL, x = mul(norm(G.x), 0.066), r = add(G.p, mul(norm(sub(tw.pul, G.p)), 0.13));
           aim(h, sub(G.p, x), add(G.p, x)); aim(straps[0], add(G.p, x), r); aim(straps[1], sub(G.p, x), r); aim(c, r, tw.pul); ring.position.set(r[0], r[1], r[2]);
         };
+      };
+      return m;
+    };
+
+    /* ── machines whose handles sit on levers ── */
+    /* the point between a and b on the arc round the pivot c, seen from the side: the lever keeps its length */
+    function swing(c, a, b, u) {
+      function polar(p) { return [len([0, p[1] - c[1], p[2] - c[2]]), Math.atan2(p[1] - c[1], p[2] - c[2])]; }
+      var A = polar(a), Z = polar(b), r = mixn(A[0], Z[0], u), t = mixn(A[1], Z[1], u);
+      return [mixn(a[0], b[0], u), c[1] + r * Math.sin(t), c[2] + r * Math.cos(t)];
+    }
+    /* the hands of a two-pose move ride on levers round c. key: "arms" for both, "armL" for the left one. The wrists stay in line with the forearms unless `own` keeps the hands' own angle */
+    function onLevers(m, c, key, own) {
+      var a = m.k0, b = m.k1;
+      m.at = function (u) {
+        var p = mixPose(a, b, u), g = swing(c, a[key].g, b[key].g, u), i, J;
+        p[key] = extend(p[key], { g: g });
+        for (i = 0; i < 4 && !own; i++) { p[key] = extend(p[key], { g: g }); J = solve(p).J; p[key].fwd = norm(lerp(p[key].fwd, norm(sub(J.wristL, J.elbowL)), 0.7)); }
+        return p;
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      return m;
+    }
+    /* one lever: hub, arm, a short bar to the end of the handle that points along `end`, and the handle, which turns with the hand */
+    function lever(g, M, s, c, end) {
+      var hub = [s * c[0], c[1], c[2]], arm = stick(g, 0.024, M.frame, 14), bar = stick(g, 0.019, M.frame), h = stick(g, 0.0165, M.rubber, 16), k = mesh(g, gSphere(), M.frame, null, [0.027, 0.027, 0.027]);
+      mesh(g, gCyl(0.05, 0.05, 0.09, 20), M.steel, hub, null, [0, 0, Math.PI / 2]);
+      return function (G) {
+        var x = norm(G.x); if (dot(x, end) < 0) x = mul(x, -1);
+        var z = add(G.p, mul(x, 0.085)), e = add(z, [s * 0.07, 0, 0]);
+        aim(h, sub(G.p, mul(x, 0.075)), z); aim(bar, z, e); aim(arm, hub, e); k.position.set(e[0], e[1], e[2]);
+        return e;
+      };
+    }
+    /* seat, backrest, base and weight stack of a press machine. The backrest starts where the back ends. w, l: its size, sw: seat width */
+    function pressSeat(g, M, w, l, sw) {
+      var y = 0.47, L = 4 * DEG, P = [0, y + 0.098, -0.03], up = [0, Math.cos(L), -Math.sin(L)], n = [0, Math.sin(L), Math.cos(L)];
+      slabAt(g, M.pad, w, 0.09, l, add(add(P, mul(up, l / 2 - 0.025)), mul(n, -0.21)), n);
+      [0.70, l + 0.42].forEach(function (h) { mesh(g, gBox(0.06, 0.05, 0.18), M.frame, [0, h, -0.40]); });
+      mesh(g, gPad(sw, 0.07, 0.48, 0.022), M.pad, [0, y - 0.035, 0.06]); mesh(g, gBox(0.07, y - 0.09, 0.07), M.frame, [0, (y - 0.09) / 2 + 0.02, 0.06]);
+      mesh(g, gBox(0.09, 1.6, 0.09), M.frame, [0, 0.8, -0.52]); mesh(g, gBox(0.3, 0.9, 0.16), M.stack, [0, 0.5, -0.78]);
+      mesh(g, gBox(0.07, 0.045, 1.25), M.frame, [0, 0.022, -0.33]); mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, -0.95]);
+    }
+    /* chest press: elbows start just behind the torso with the forearms pointing the way the handles go, so the wrists stay straight */
+    MOVES.machine_chest_press = function () {
+      var m = MOVES["push_up~2"](), S = solve(m.k0).J.shoulderL, c = [0.42, 0.22, 0.377], end = reachTo(S, [0.04, -0.17, 1], 0.991, [-0.02, 0, 1], [-1, 0, 0]);
+      m.k0 = armsOf(m.k0, { g: [0.35, S[1] - 0.10, S[2] + 0.234], fwd: [-0.10, 0.10, 1], pn: [-1, 0, -0.1], pole: [0.7, -0.62, -0.35] });
+      m.k1 = armsOf(m.k1, { g: end, fwd: [-0.02, 0, 1], pn: [-1, 0, 0], pole: [0.7, -0.6, -0.3] });
+      onLevers(m, c, "arms");
+      m.heat = { p: ["chest"], s: ["triceps", "delts"], h: ["back", "forearms", "abs"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(); scene.add(g); pressSeat(g, M, 0.34, 0.85, 0.38);
+        mesh(g, gBox(0.91, 0.045, 0.07), M.frame, [0, 0.022, 0.27]);
+        [1, -1].forEach(function (s) { mesh(g, gBox(0.07, 0.045, 0.2), M.frame, [s * c[0], 0.022, 0.34]); mesh(g, gBox(0.05, c[1], 0.06), M.frame, [s * c[0], c[1] / 2, c[2]]); });
+        var a = lever(g, M, 1, c, [0, -1, 0]), b = lever(g, M, -1, c, [0, -1, 0]);
+        return function (K) { a(K.gripL); b(K.gripR); };
+      };
+      return m;
+    };
+    /* seated dip: the forearms stay in line with the hands, so the wrists are straight while the palms push down */
+    MOVES.triceps_dip_machine = function () {
+      var m = MOVES["cable_pushdown~0"](), S = solve(m.k0).J.shoulderL, c = [0.35, 0.435, -0.50], f = [0.05, -0.985, 0.17];
+      m.k0 = armsOf(m.k0, { g: [0.275, S[1] - 0.454, S[2] + 0.011], fwd: [0, -0.8, 0.6], pn: [-1, 0, 0], pole: [0.25, 0.1, -1] });
+      m.k1 = armsOf(m.k1, { g: reachTo(S, [0.17, -1, 0.06], 0.9995, f, [-1, 0, 0]), fwd: f, pn: [-1, 0, 0], pole: [0.3, 0, -1] });
+      onLevers(m, c, "arms");
+      m.heat = { p: ["triceps"], s: ["chest", "delts"], h: ["lats", "forearms", "abs"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(); scene.add(g); pressSeat(g, M, 0.30, 0.56, 0.32);
+        mesh(g, gBox(0.62, 0.06, 0.06), M.frame, [0, c[1], c[2]]); mesh(g, gBox(0.6, 0.045, 0.07), M.frame, [0, 0.022, 0.27]);
+        var a = lever(g, M, 1, c, [0, 0, -1]), b = lever(g, M, -1, c, [0, 0, -1]);
+        return function (K) { a(K.gripL); b(K.gripR); };
+      };
+      return m;
+    };
+    /* one arm on a plate-loaded row: each side has its own lever, the right one stays parked at the front */
+    MOVES.one_arm_machine_row = function () {
+      var m = MOVES["seated_row~1"](), base = extend(m.k0, { root: { p: [0, 0.568, -0.02], r: [8, 0, 0] }, lumbar: [2, 0, 0], thorax: [2, 0, 0], neck: [-3, 0, 0], legs: { f: [0.21, 0.40], yaw: 12, pole: [0.35, 0.4, 1] }, shR: [0, 0] });
+      var c = [0.35, 0.25, 0.555], a = extend(base, { armR: restOnThigh(base, 0.45), shL: [0.02, 0] }), S = solve(a).J.shoulderL, f = [0, -0.28, 1];
+      m.k0 = extend(a, { armL: { g: reachTo(S, [0.10, -0.30, 1], LOCK, f, [-1, 0, 0]), fwd: f, pn: [-1, 0, 0], pole: [0.2, -1, -0.3], grip: GRIP } });
+      m.k1 = extend(a, { shL: [-0.018, 0], armL: { g: [0.255, 0.765, 0.225], fwd: [0, -0.1, 1], pn: [-1, 0, 0], pole: [0.1, -0.2, -1], grip: GRIP } });
+      onLevers(m, c, "armL");
+      m.cues = six({
+        grip: "Neutral grip on one handle, palm facing in, thumb wrapped, wrist straight",
+        elbow: "Drive the elbow back past your torso, close to your side",
+        spine: "Chest firmly on the pad, spine long, no rocking, twisting or shrugging",
+        feet: "Feet flat on the floor, seat set so the pad supports your chest",
+        side: "Pull to the side of your waist, squeeze the shoulder blade and pause",
+        tq: "Return slowly for 2 seconds until the arm is long. Finish the set, then swap arms",
+        pins: { grip: ["gripL"], elbow: ["elbowL"], spine: ["chest", "back"], side: ["gripL", "back"], tq: ["gripL"] }
+      });
+      m.heat = { p: ["lats", "back"], s: ["biceps", "traps"], h: ["abs", "forearms"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(), park = solve(m.k0).gripL; scene.add(g);
+        mesh(g, gBox(0.07, 0.045, 1.35), M.frame, [0, 0.022, 0.26]); mesh(g, gBox(0.66, 0.045, 0.07), M.frame, [0, 0.022, -0.36]); mesh(g, gBox(0.74, 0.045, 0.07), M.frame, [0, 0.022, 0.90]);
+        mesh(g, gPad(0.36, 0.07, 0.40, 0.022), M.pad, [0, 0.435, -0.08]); mesh(g, gBox(0.07, 0.38, 0.07), M.frame, [0, 0.21, -0.07]);
+        mesh(g, gPad(0.25, 0.07, 0.36, 0.022), M.pad, [0, 0.92, 0.205], null, [Math.PI / 2 + 0.12, 0, 0]); mesh(g, gBox(0.06, 0.06, 0.32), M.frame, [0, 0.93, 0.40]);
+        mesh(g, gBox(0.08, 0.96, 0.08), M.frame, [0, 0.48, c[2]]); mesh(g, gBox(0.62, 0.06, 0.06), M.frame, [0, c[1], c[2]]);
+        function side(s) {
+          var set = lever(g, M, s, c, [0, -1, 0]), hub = [s * c[0], c[1], c[2]], plate = mesh(g, gCyl(0.15, 0.15, 0.04, 32), M.plate, null, null, [0, 0, Math.PI / 2]), cap = mesh(g, gCyl(0.03, 0.03, 0.07, 16), M.steel, null, null, [0, 0, Math.PI / 2]);
+          return function (G) { var p = add(lerp(hub, set(G), 0.42), [s * 0.055, 0, 0]); plate.position.set(p[0], p[1], p[2]); cap.position.set(p[0] + s * 0.015, p[1], p[2]); };
+        }
+        var L = side(1), R = side(-1);
+        R({ p: [-park.p[0], park.p[1], park.p[2]], x: [-park.x[0], park.x[1], park.x[2]] });
+        return function (K) { L(K.gripL); };
+      };
+      return m;
+    };
+    /* decline crunch: lying on the board instead of in it, the feet flat under the rollers, the hands beside the ears all the way */
+    MOVES.decline_crunch = function () {
+      var m = MOVES["cable_crunch~1"](), al = 25 * DEG, d = [0, Math.sin(al), Math.cos(al)], n = [0, d[2], -d[1]], P = [0, 0.70, -0.06];          // d: up the board toward the feet, n: away from it
+      function on(s, h) { return add(P, add(mul(d, s), mul(n, h - 0.129))); }                                                                    // a point s along the board from the hips, h above it
+      var A = add(on(0.60, 0.075), [0.12, 0, 0]);
+      function pose(u) {
+        var p = extend(m.k0, { root: { p: P, r: [-115, 0, 0] }, lumbar: [16 * u, 0, 0], thorax: [38 * u, 0, 0], neck: [mixn(6, 10, u), 0, 0], legs: { a: A, fdir: d, up: n, pole: [0.12, n[1], n[2]] } });
+        var K = solve(p), q = K.head.q;
+        p.arms = { g: add(K.J.head, qrot(q, [0.155, -0.015, 0.03])), fwd: qrot(q, [-0.86, 0.42, -0.2]), pn: qrot(q, [-0.3, 0, 0.95]), flat: true, curl: 0.25, spread: 0.2, pole: qrot(q, [1, 0, 0.25]) };       // fingertips at the ears
+        return p;
+      }
+      m.at = pose; m.k0 = pose(0); m.k1 = pose(1);
+      m.frame = { c: [0, 0.76, -0.04], r: 1.1 }; m.views.grip = [70, 38, 0.36, "gripL"];
+      m.heat = { p: ["abs"], s: [], h: ["quads", "glutes"] };
+      m.build = function (scene, M) {
+        slabAt(scene, M.pad, 0.34, 0.08, 1.56, on(-0.05, -0.06), n);
+        [0.42, -0.58].forEach(function (s) { var t = on(s, -0.11); mesh(scene, gBox(0.07, t[1], 0.07), M.frame, [0, t[1] / 2, t[2]]); mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, t[2]]); });
+        mesh(scene, gBox(0.07, 0.04, 0.92), M.frame, [0, 0.02, (on(0.42, 0)[2] + on(-0.58, 0)[2]) / 2 + 0.05]);
+        var r = on(0.69, 0.127), low = on(0.69, -0.14);
+        [1, -1].forEach(function (s) {
+          mesh(scene, gCyl(0.045, 0.045, 0.17, 20), M.pad, [s * 0.12, r[1], r[2]], null, [0, 0, Math.PI / 2]);
+          aim(stick(scene, 0.014, M.steel), [s * 0.23, low[1], low[2]], [s * 0.23, r[1], r[2]]);
+        });
+        aim(stick(scene, 0.014, M.steel), [-0.235, r[1], r[2]], [0.235, r[1], r[2]]); aim(stick(scene, 0.018, M.frame), [-0.235, low[1], low[2]], [0.235, low[1], low[2]]);
+        return function () {};
       };
       return m;
     };
