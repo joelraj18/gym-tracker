@@ -16,9 +16,10 @@ step, no framework and nothing to install.
 
 ## 3D form demos
 
-Every workout and every alternative has a 3D demo: 146 moves in all, 108 for the 7-Day Gym and 38 added for the other two
-plans. Each demo runs for 30 seconds at 30 frames per second, which is 900 frames. None of those frames are stored
-as pictures or video. The browser works out each pose and draws it live.
+Every workout and every alternative has a 3D demo: 148 moves in all, the 108 original ones and 40 added for the two new
+plans and for corrected form. `BETTER` in `plans.js` lists which originals are replaced. Each demo runs for 30 seconds
+at 30 frames per second, which is 900 frames. None of those frames are stored as pictures or video. The browser works
+out each pose and draws it live.
 
 Drag to rotate the figure. The buttons change the camera, the speed, the direction arrows and the muscle colours.
 In a browser without WebGL the demos switch to a built-in software renderer. Add `?soft=1` to the address
@@ -48,7 +49,7 @@ Then open http://localhost:8000/.
 ## Change something
 
 1. Edit the file. The 7-Day Gym (days, exercises, weights and tips) is in `data.js`, the other two plans are in `plans.js`.
-2. In `index.html`, change `?v=20261228-3` on the stylesheet and script tags to the current date, so browsers
+2. In `index.html`, change `?v=20261228-4` on the stylesheet and script tags to the current date, so browsers
    fetch the new files instead of their saved copies.
 3. Push to `main`. GitHub Pages publishes the `main` branch from `/ (root)`.
 
@@ -66,7 +67,7 @@ If you rename the repository, update its address in the `og:` tags in `index.htm
 | `videos.js` | Which YouTube videos belong to which exercise, and who made them |
 | `reel.js` | The in-page video player |
 | `poses.js` | 2D figures for the warm-ups and stretches |
-| `gym3d.js` | 3D engine, the 146 moves, the pose solver and the software renderer |
+| `gym3d.js` | 3D engine, the 148 moves, the pose solver and the software renderer |
 | `gym3d-fig.js` | The 3D figure's body and head |
 | `three.min.js` | [three.js](https://threejs.org) r159, MIT licence. Keep this version: later ones dropped the build this site uses |
 | `img/` | Start and end photos and muscle maps from the original plan, start and end stills of the added 3D demos, the home card pictures and the treadmill guide |

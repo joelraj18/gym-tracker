@@ -30,7 +30,7 @@ window.GYM = (function () {
       n: "Dumbbell Row", eq: "Dumbbell · Bench", p1: ["Lats", "Rhomboids"], p2: ["Biceps", "Rear Delts"],
       t: [2, 1, 2], r: 75, grip: "Neutral grip (handle)",
       st: ["Hinge at hips, keep back flat.", "One hand and knee on bench.", "Pull dumbbell to hip.", "Elbow close to body.", "Squeeze back at top.", "Inhale down, exhale up."],
-      lv: [[3, "10", "20–30"], [4, "10", "40–60"], [4, "12", "60–90"]],
+      lv: [[3, "10", "8–14"], [4, "10", "18–28"], [4, "12", "30–44"]],
       ok: ["Flat back", "Elbow close", "Full range", "Core braced"],
       no: ["Rounding back", "Pulling too high", "Twisting torso"],
       img: "db_row", ar: 0.96, yt: "one arm dumbbell row proper form"
@@ -84,7 +84,7 @@ window.GYM = (function () {
     },
     db_overhead_press: {
       n: "Dumbbell Overhead Press", eq: "Dumbbells · Bench (optional)", p1: ["Front Delts", "Lateral Delts", "Triceps"], p2: ["Upper Chest", "Traps"],
-      t: [2, 1, 2], r: 90, grip: "Neutral grip (palms forward)",
+      t: [2, 1, 2], r: 90, grip: "Overhand grip, palms facing forward",
       st: ["Sit or stand with dumbbells at shoulder height.", "Palms forward, core tight.", "Press dumbbells overhead until arms are fully extended.", "Lower with control.", "Inhale down, exhale up."],
       lv: [[3, "10", "8–12"], [4, "10", "14–20"], [4, "12", "20–30"]],
       ok: ["Core tight", "Full range of motion", "Wrists neutral", "Elbows slightly in front", "Control the weight"],
