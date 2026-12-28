@@ -3569,8 +3569,27 @@
         }
       });
     };
-  })();
 
+    /* preacher curl: the pad in front of the chest, under both arms (cable_curl~1 has it beside the body) */
+    MOVES.preacher_curl = function () {
+      var base = extend(seated(0.47, 15), { sh: [0.03, 0] }), S = solve(base).J.shoulderL, a = 48 * DEG, ud = [0, -Math.sin(a), Math.cos(a)], n = [0, ud[2], -ud[1]], E = add(S, mul(ud, 0.30));
+      function key(b) { var f = add(mul(ud, Math.cos(b * DEG)), mul(n, Math.sin(b * DEG))), pn = add(mul(n, Math.cos(b * DEG)), mul(ud, -Math.sin(b * DEG))); return extend(base, { arms: { g: add(E, mul(f, 0.343)), fwd: f, pn: pn, pole: [0.05, -0.6, -0.4], grip: GRIP } }); }
+      return def({
+        k0: key(12), k1: key(134), at: function (u) { return key(mixn(12, 134, u)); }, tempo: [2, 1, 3],
+        frame: { c: [0, 0.86, 0.12], r: 1.18 },
+        views: { front: [20, 10, 1.1], grip: [34, 16, 0.32, "gripL"], elbow: [90, 8, 0.6, "elbowL"], spine: [90, 4, 0.8, "back"], feet: [30, 12, 0.5, "feet"] },
+        cues: MOVES["cable_curl~1"]().cues, heat: { p: ["biceps"], s: ["forearms"], h: ["delts", "abs"] },
+        build: function (scene, M) {
+          var c = add(add(S, mul(ud, 0.37)), mul(n, -0.096)); c[0] = 0;
+          slabAt(scene, M.pad, 0.62, 0.08, 0.38, c, n); mesh(scene, gBox(0.40, 0.03, 0.26), M.frame, add(c, mul(n, -0.05))).quaternion.copy(scene.children[scene.children.length - 1].quaternion);
+          mesh(scene, gPad(0.38, 0.07, 0.36, 0.022), M.pad, [0, 0.435, -0.05]); mesh(scene, gBox(0.07, 0.38, 0.07), M.frame, [0, 0.2, -0.05]);
+          mesh(scene, gBox(0.07, c[1] - 0.06, 0.07), M.frame, [0, (c[1] - 0.06) / 2, c[2] - 0.02]);
+          mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, 0.62]); mesh(scene, gBox(0.07, 0.04, 1.1), M.frame, [0, 0.02, 0.09]); mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, -0.45]);
+          var b = ezBar(M); scene.add(b); return function (K) { placeBar(b, K); };
+        }
+      });
+    };
+  })();
   /* ───────── renderer shared by every stage: one WebGL context, copied into each stage's canvas ───────── */
   var STAT = { src: "", n: 0, sum: 0, slow: 0, gl: "" };
   var GLR = null, STAGES = [], raf = 0, last = 0, PAUSED = false, io = null, QUAL = { dpr: Math.min(window.devicePixelRatio || 1, 2), shadows: true, slow: 0, ss: 1.5, cap: 640 };
