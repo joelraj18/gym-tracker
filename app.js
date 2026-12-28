@@ -1,7 +1,7 @@
-/* 7-Day Gym — app logic: streaks, day/date selection, set logging, timers, auto-playing media. */
+/* Gym Tracker — app logic: the home screen and its plans, streaks, day/date selection, set logging, timers, auto-playing media. */
 (function () {
   "use strict";
-  var G = window.GYM, P = window.Poses, G3 = window.Gym3D || null;
+  var G = window.GYM, P = window.Poses, G3 = window.Gym3D || null, REEL = window.Reel || null;
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -18,7 +18,7 @@
   function validISO(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parseISO(s)) === s; }
   var todayISO = iso(new Date());
   var DEBUG = location.search.indexOf("debug") >= 0;
-  var byDow = {}; G.DAYS.forEach(function (d) { byDow[d.dow] = d; });
+  var PLAN = G.PLANS[0], byDow = {}, WARM_IDS = [], inPlan = false;      // the plan whose days and log are loaded; inPlan = its page is showing, not the home screen
   function dayOf(s) { return byDow[parseISO(s).getDay()]; }
 
   /* ───────────── icons ───────────── */
@@ -30,7 +30,6 @@
     flame: SV('<path d="M12.4 2.2c.4 3.1 2 4.5 3.6 6.2 1.5 1.7 3 3.5 3 6.4a7 7 0 0 1-14 0c0-2.2 1-3.8 2.2-5 .3 1.4 1 2.2 2 2.6C8.8 8.6 10 4.8 12.4 2.2z"/>', 'fill="currentColor"'),
     left: SV('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
     right: SV('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
-    ext: SV('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
     timer: SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/>'),
     x: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
     plus: SV('<path d="M12 5v14M5 12h14"/>'),
@@ -49,7 +48,6 @@
   /* ───────────── state & persistence ─────────────
      Everything lives in S. It is cached in localStorage and, when the page's db is available,
      synced to one private document per month (data/users/<id>/m2026-11) plus a prefs document. */
-  var LS = "gym7.v1";
   var S = { v: 1, level: 0, pu: 0, log: {} };
   var sel = todayISO, calMonth = null;
   var saveT = null, lsOK = true;
@@ -89,14 +87,16 @@
   }
   function touch(k) {
     var l = dayLog(k, true); l.u = Date.now();
-    R.dirty["m" + k.slice(0, 7)] = 1;
+    if (PLAN.synced) R.dirty["m" + k.slice(0, 7)] = 1;
     scheduleSave();
   }
-  function touchPrefs() { S.pu = Date.now(); R.dirty.prefs = 1; scheduleSave(); }
+  function touchPrefs() { S.pu = Date.now(); if (PLAN.synced) R.dirty.prefs = 1; scheduleSave(); }
   function clampLevel(n) { n = n | 0; return n < 0 ? 0 : n > 2 ? 2 : n; }
   function loadLocal() {
+    S.level = 0; S.pu = 0; S.log = {};
     try {
-      var raw = localStorage.getItem(LS);
+      var raw = localStorage.getItem(PLAN.key);
+      if (!raw && !PLAN.synced) S.level = clampLevel((JSON.parse(localStorage.getItem(G.PLANS[0].key)) || {}).level);      // a new plan starts at the level already chosen in the 7-Day plan
       if (raw) {
         var o = JSON.parse(raw);
         if (o && o.log && typeof o.log === "object") {
@@ -106,7 +106,7 @@
       }
     } catch (e) { lsOK = false; }
   }
-  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(S)); lsOK = true; } catch (e) { lsOK = false; } }
+  function saveLocal() { try { localStorage.setItem(PLAN.key, JSON.stringify(S)); lsOK = true; } catch (e) { lsOK = false; } }
   function scheduleSave() {
     clearTimeout(saveT);
     saveT = setTimeout(function () { saveT = null; saveLocal(); flushRemote(); drawSync(); }, 700);
@@ -114,6 +114,15 @@
   function flushNow() {
     commitInput();
     if (saveT) { clearTimeout(saveT); saveT = null; saveLocal(); flushRemote(); }
+  }
+
+  /* load a plan's days and its own log */
+  function usePlan(p) {
+    flushNow();
+    PLAN = p; byDow = {}; WARM_IDS = [];
+    p.days.forEach(function (d) { byDow[d.dow] = d; });
+    p.warm.forEach(function (b) { b.moves.forEach(function (m) { WARM_IDS.push(m.id); }); });
+    loadLocal();
   }
 
   var R = { db: null, uid: null, ready: false, dirty: {}, busy: false, pulling: false, last: 0, off: false, fail: 0, state: "" };
@@ -124,7 +133,8 @@
   function drawSync() {
     var el = $("#syncNote"); if (!el) return;
     var txt, cls = "";
-    if (R.state === "ok") { txt = "Synced. Your log is private to you."; cls = "ok"; }
+    if (!PLAN.synced && lsOK) txt = "Saved on this device.";
+    else if (R.state === "ok") { txt = "Synced. Your log is private to you."; cls = "ok"; }
     else if (R.state === "full") { txt = "Storage for this page is full, so new entries are saved on this device only."; cls = "warn"; }
     else if (R.state === "retry") { txt = "Couldn’t sync just now. Your log is saved on this device and sync retries with your next change."; cls = "warn"; }
     else if (!lsOK) { txt = "This view can’t store data, so your log won’t be kept after you close it."; cls = "warn"; }
@@ -152,12 +162,13 @@
     }).catch(function () { /* stay local */ });
   }
   function pull() {
-    if (!R.db || R.off || R.pulling) return;
+    if (!R.db || R.off || R.pulling || !PLAN.synced) return;
     var col;
     try { col = R.db.collection("data/users/" + R.uid); } catch (e) { R.off = true; return; }
     R.pulling = true; R.last = Date.now();
     withTimeout(col.get(), 10000).then(function (snap) {
       R.pulling = false;
+      if (!PLAN.synced) return;
       var remoteU = {}, changed = false, seenPrefs = false;
       ((snap && snap.docs) || []).forEach(function (d) {
         if (!d || d.exists === false) return;
@@ -184,7 +195,7 @@
     }, function () { R.pulling = false; });
   }
   function flushRemote() {
-    if (!R.ready || R.busy || R.off) return;
+    if (!R.ready || R.busy || R.off || !PLAN.synced) return;
     var keys = Object.keys(R.dirty); if (!keys.length) return;
     var key = keys[0], body, ref;
     if (key === "prefs") body = { v: 1, level: S.level, u: S.pu };
@@ -207,11 +218,16 @@
 
   /* ───────────── streaks ───────────── */
   function statusOf(k) { var l = S.log[k]; return (l && l.s) || ""; }
+  /* a rest day that is part of the plan counts by itself when the day before was logged */
+  function autoRest(k) { return !!dayOf(k).rest && k <= todayISO && !statusOf(k) && !!statusOf(iso(addDays(parseISO(k), -1))); }
+  function shown(k) { return statusOf(k) || (autoRest(k) ? "r" : ""); }
   function streaks() {
-    var keys = Object.keys(S.log).filter(function (k) { return statusOf(k); }).sort();
+    var keys = Object.keys(S.log).filter(function (k) { return statusOf(k); });
+    keys.slice().forEach(function (k) { var n = iso(addDays(parseISO(k), 1)); if (autoRest(n)) keys.push(n); });
+    keys.sort();
     var best = 0, run = 0, prev = null, rests = [], total = 0, lastEnd = null;
     keys.forEach(function (k) {
-      var st = statusOf(k), d = parseISO(k);
+      var st = shown(k), d = parseISO(k);
       if (!prev || dayDiff(prev, d) !== 1) { run = 0; rests = []; }
       if (st === "r") {
         rests = rests.filter(function (x) { return dayDiff(x, d) < 7; });
@@ -236,13 +252,16 @@
     var id = Array.isArray(entry) ? entry[0] : entry, o = Array.isArray(entry) ? entry[1] : null, out = { id: id }, k;
     for (k in G.X[id]) out[k] = G.X[id][k];
     if (o) for (k in o) out[k] = o[k];
+    out.mv = demoOf(out.mv || id);
     return out;
   }
+  function demoOf(id) { return (PLAN.demo && PLAN.demo[id]) || id; }
+  /* alternative i of an exercise: its id (which finds its videos) and its 3D demo */
+  function altId(e, i) { return e.alt[i][4] || e.id + "~" + i; }
+  function altMove(e, i) { var id = altId(e, i), x = G.ONLY_ALT[id] || G.X[id]; return demoOf((x && x.mv) || id); }
   function exList(d) { return d.ex.map(resolveEx); }
   function setsOf(e) { return e.lv[S.level][0]; }
-  function fmtW(w) { return /[a-z]/i.test(w) ? w : w + " kg"; }
-  var WARM_IDS = [];
-  G.WARM.forEach(function (b) { b.moves.forEach(function (m) { WARM_IDS.push(m.id); }); });
+  function fmtW(w, each) { return /[a-z]/i.test(w) ? w : w + " kg" + (each ? " each" : ""); }
   function coolKeys(d) {
     var out = [];
     d.stretch.forEach(function (g) { G.STRETCH[g].moves.forEach(function (m) { out.push(g + ":" + m.id); }); });
@@ -252,7 +271,7 @@
     var s = 0;
     ex.forEach(function (e) {
       var n = e.lv[S.level], r = parseInt(String(n[1]).split("–").pop(), 10) || 10;
-      s += n[0] * (r * (e.t[0] + e.t[1] + e.t[2]) + e.r);
+      s += n[0] * ((e.timed ? r : r * (e.t[0] + e.t[1] + e.t[2]) * (e.per ? 2 : 1)) + e.r);
     });
     return Math.round((s / 60 + 18) / 5) * 5;
   }
@@ -279,9 +298,9 @@
   function renderSelector() {
     var ws = weekStart(parseISO(sel)), html = "";
     for (var i = 0; i < 7; i++) {
-      var d = addDays(ws, i), k = iso(d), def = byDow[d.getDay()], st = statusOf(k);
+      var d = addDays(ws, i), k = iso(d), def = byDow[d.getDay()], st = shown(k);
       html += '<button class="dpill dc' + (k === sel ? " on" : "") + (k === todayISO ? " today" : "") + (st ? " s-" + st : "") + '" role="tab" aria-selected="' + (k === sel) + '" data-act="sel" data-date="' + k + '" data-day="' + def.id + '" aria-label="' + DOWN[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + ", " + esc(def.title) + (st === "w" ? ", workout done" : st === "r" ? ", rest day" : "") + '">' +
-        '<span class="dw">' + def.short + '</span><span class="dn">' + d.getDate() + '</span><span class="dt">' + (st === "w" ? I.check : st === "r" ? "–" : "") + "</span></button>";
+        '<span class="dw">' + def.short + '</span><span class="dn">' + d.getDate() + '</span><span class="dt">' + (st === "w" ? I.check : st === "r" || def.rest ? "–" : "") + "</span></button>";
     }
     $("#days").innerHTML = html;
     $("#todayBtn").hidden = sel === todayISO;
@@ -289,9 +308,10 @@
   }
 
   var RING = [[48, "var(--warm)"], [37, "var(--accent)"], [26, "var(--cool)"]];
-  function ringsSVG() {
+  function ringsSVG(rest) {
     var s = '<svg class="rings" viewBox="0 0 112 112" role="img" aria-label="Today\'s progress rings">';
     RING.forEach(function (r, i) {
+      if (rest && i < 2) return;
       var c = (2 * Math.PI * r[0]).toFixed(2);
       s += '<circle class="rg-t" cx="56" cy="56" r="' + r[0] + '" stroke="' + r[1] + '"/><circle class="rg-p" id="rg' + i + '" cx="56" cy="56" r="' + r[0] + '" stroke="' + r[1] + '" stroke-dasharray="' + c + '" stroke-dashoffset="' + c + '" transform="rotate(-90 56 56)"/>';
     });
@@ -305,26 +325,28 @@
 
   function renderHero() {
     var d = dayOf(sel), dt = parseISO(sel), ex = exList(d), sets = ex.reduce(function (a, e) { return a + setsOf(e); }, 0);
-    var isToday = sel === todayISO, future = sel > todayISO;
+    var isToday = sel === todayISO, future = sel > todayISO, nx = d.rest ? iso(addDays(dt, 1)) : "", nd = d.rest ? dayOf(nx) : d, first = exList(nd)[0];
     $("#hero").innerHTML =
       '<div class="hero-text">' +
       '<p class="eyebrow">' + DOWN[dt.getDay()] + " · " + MONTHS[dt.getMonth()].slice(0, 3) + " " + dt.getDate() + (isToday ? ' <span class="badge">Today</span>' : future ? ' <span class="badge soft">Upcoming</span>' : "") + "</p>" +
       '<h1 class="' + (d.word.length > 13 ? "long" : "") + '"><span class="grad">' + esc(d.word) + ".</span></h1>" +
       '<p class="lead">' + esc(d.muscles) + "</p>" +
-      '<p class="meta"><span>' + ex.length + " exercises</span><span>" + sets + " sets</span><span>≈ " + estMin(ex) + " min</span></p>" +
-      '<div class="cta"><a class="btn primary" href="#warmup" data-scroll="warmup">Start workout</a>' +
-      '<button class="btn ghost" id="restBtn" data-act="rest"' + (future ? " disabled" : "") + "></button></div>" +
+      (d.rest ? '<p class="meta"><span>No lifting</span><span>10 min of easy stretching</span></p><div class="cta"><a class="btn primary" href="#cooldown" data-scroll="cooldown">Start stretching</a></div>'
+        : '<p class="meta"><span>' + ex.length + " exercises</span><span>" + sets + " sets</span><span>≈ " + estMin(ex) + " min</span></p>" +
+          '<div class="cta"><a class="btn primary" href="#warmup" data-scroll="warmup">Start workout</a>' +
+          '<button class="btn ghost" id="restBtn" data-act="rest"' + (future ? " disabled" : "") + "></button></div>") +
       '<p class="status" id="status" aria-live="polite"></p></div>' +
-      '<div class="hero-card"><a class="hero-demo" href="#ex-' + ex[0].id + '" data-scroll="ex-' + ex[0].id + '" style="--ar:' + (ex[0].ph !== 0 ? ex[0].ar : 1.6) + '" aria-label="Up first: ' + esc(ex[0].n) + '">' + playerHTML(ex[0], false) + host3d(ex[0], true) +
-      '<span class="hd-cap"><small>Up first</small><b>' + esc(ex[0].n) + '</b><em>Tempo ' + ex[0].t.join("-") + "</em></span></a>" +
-      '<div class="hero-prog"><div class="rings-wrap">' + ringsSVG() + '<div class="rings-c"><b id="ringPct">0%</b></div></div>' +
-      '<ul class="legend"><li><i style="background:var(--warm)"></i><span>Warm-up</span><b id="lgW"></b></li><li><i style="background:var(--accent)"></i><span>Sets</span><b id="lgS"></b></li><li><i style="background:var(--cool)"></i><span>Cool-down</span><b id="lgC"></b></li></ul></div></div>';
+      '<div class="hero-card"><a class="hero-demo" href="#ex-' + first.id + '" ' + (d.rest ? 'data-act="sel" data-date="' + nx + '"' : 'data-scroll="ex-' + first.id + '"') + ' style="--ar:' + (first.ph !== 0 ? first.ar : 1.6) + '" aria-label="' + (d.rest ? "Tomorrow: " + esc(nd.title) : "Up first: " + esc(first.n)) + '">' + playerHTML(first, false) + host3d(first, true) +
+      '<span class="hd-cap"><small>' + (d.rest ? "Next · " + esc(nd.name) : "Up first") + "</small><b>" + esc(d.rest ? nd.title : first.n) + "</b><em>" + (d.rest ? esc(first.n) : "Tempo " + first.t.join("-")) + "</em></span></a>" +
+      '<div class="hero-prog"><div class="rings-wrap">' + ringsSVG(d.rest) + '<div class="rings-c"><b id="ringPct">0%</b></div></div>' +
+      '<ul class="legend">' + (d.rest ? "" : '<li><i style="background:var(--warm)"></i><span>Warm-up</span><b id="lgW"></b></li><li><i style="background:var(--accent)"></i><span>Sets</span><b id="lgS"></b></li>') + '<li><i style="background:var(--cool)"></i><span>' + (d.rest ? "Stretches" : "Cool-down") + '</span><b id="lgC"></b></li></ul></div></div>';
   }
 
   function refreshAll() {
-    var p = progress(sel), l = S.log[sel] || {}, st = l.s || "", future = sel > todayISO;
+    if (!inPlan) return;
+    var p = progress(sel), l = S.log[sel] || {}, st = l.s || "", future = sel > todayISO, rest = dayOf(sel).rest;
     setRing(0, p.wD / p.wT); setRing(1, p.sT ? p.sD / p.sT : 0); setRing(2, p.cT ? p.cD / p.cT : 0);
-    var tot = (p.wD / p.wT + (p.sT ? p.sD / p.sT : 0) + (p.cT ? p.cD / p.cT : 0)) / 3;
+    var tot = rest ? (p.cT ? p.cD / p.cT : 0) : (p.wD / p.wT + (p.sT ? p.sD / p.sT : 0) + (p.cT ? p.cD / p.cT : 0)) / 3;
     var t;
     if ((t = $("#ringPct"))) t.textContent = Math.round(tot * 100) + "%";
     if ((t = $("#lgW"))) t.textContent = p.wD + "/" + p.wT;
@@ -334,7 +356,7 @@
     var stEl = $("#status");
     if (stEl) {
       stEl.className = "status" + (st ? " on s-" + st : "");
-      stEl.innerHTML = st === "w" ? I.check + " Workout complete" : st === "r" ? "Rest day logged. Your streak stays alive." : future ? "Preview only for now. You can mark it done on the day." : "";
+      stEl.innerHTML = st === "w" ? I.check + " Workout complete" : st === "r" ? "Rest day logged. Your streak stays alive." : rest ? "A planned rest day. Your streak stays alive." : future ? "Preview only for now. You can mark it done on the day." : "";
     }
     /* section-local counters */
     if ((t = $("#warmCount"))) t.textContent = p.wD + " of " + p.wT + " done";
@@ -359,14 +381,14 @@
     var st = streaks(), ws = weekStart(parseISO(sel));
     var wk = "";
     for (var i = 0; i < 7; i++) {
-      var d = addDays(ws, i), k = iso(d), s = statusOf(k);
+      var d = addDays(ws, i), k = iso(d), s = shown(k);
       wk += '<button class="wd dc ' + (s ? "s-" + s : "") + (k === todayISO ? " today" : "") + (k === sel ? " on" : "") + '" data-act="sel" data-date="' + k + '" data-day="' + byDow[d.getDay()].id + '" aria-label="' + DOWN[d.getDay()] + " " + d.getDate() + '"><span>' + DOWN[d.getDay()].charAt(0) + "</span><i>" + (s === "w" ? I.check : s === "r" ? "–" : d.getDate()) + "</i></button>";
     }
     var cm = calMonth || (calMonth = new Date(parseISO(sel).getFullYear(), parseISO(sel).getMonth(), 1));
     var first = (cm.getDay() + 6) % 7, dim = new Date(cm.getFullYear(), cm.getMonth() + 1, 0).getDate(), cells = "";
     for (var b = 0; b < first; b++) cells += "<span></span>";
     for (var n = 1; n <= dim; n++) {
-      var dd = new Date(cm.getFullYear(), cm.getMonth(), n), kk = iso(dd), ss = statusOf(kk);
+      var dd = new Date(cm.getFullYear(), cm.getMonth(), n), kk = iso(dd), ss = shown(kk);
       cells += '<button class="cd dc ' + (ss ? "s-" + ss : "") + (kk === todayISO ? " today" : "") + (kk === sel ? " on" : "") + (kk > todayISO ? " fut" : "") + '" data-act="sel" data-date="' + kk + '" data-day="' + byDow[dd.getDay()].id + '" aria-label="' + DOWN[dd.getDay()] + " " + n + " " + MONTHS[cm.getMonth()] + (ss === "w" ? ", workout done" : ss === "r" ? ", rest day" : "") + '">' + n + "</button>";
     }
     var wc = weekCount(sel);
@@ -375,7 +397,7 @@
       '<article class="tile t-main"><div class="flame' + (st.cur ? " lit" : "") + '">' + I.flame + "</div>" +
       '<p class="big" id="bigStreak">' + st.cur + '</p><p class="cap">day streak</p>' +
       '<div class="wk">' + wk + "</div>" +
-      '<p class="rule">Log a workout each day. Up to two rest days a week keep your streak alive.</p></article>' +
+      '<p class="rule">' + (byDow[0].rest ? "Log each workout. Sunday counts as a rest day by itself, and one more rest day a week keeps your streak alive." : "Log a workout each day. Up to two rest days a week keep your streak alive.") + '</p></article>' +
       '<article class="tile t-cal"><div class="cal-h"><button class="ic" data-act="month" data-d="-1" aria-label="Previous month">' + I.left + "</button><h3>" + MONTHS[cm.getMonth()] + " " + cm.getFullYear() + '</h3><button class="ic" data-act="month" data-d="1" aria-label="Next month">' + I.right + "</button></div>" +
       '<div class="cal-w"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="cal-g">' + cells + "</div></article>" +
       '<article class="tile t-stat"><p class="k">Longest streak</p><p class="v">' + st.best + '<small>days</small></p></article>' +
@@ -390,7 +412,7 @@
   }
   function renderWarm() {
     var d = dayOf(sel), l = S.log[sel] || {}, w = l.w || {}, html = "";
-    G.WARM.forEach(function (b) {
+    PLAN.warm.forEach(function (b) {
       html += '<section class="blk"><header class="blk-h"><h3>' + esc(b.title) + (b.id === d.prio ? '<span class="prio">Prioritise today</span>' : "") + "</h3><p>" + esc(b.sub) + '</p><span class="blk-t">' + esc(b.time) + "</span></header><div class=\"mvs\">";
       b.moves.forEach(function (m) {
         var done = !!w[m.id];
@@ -412,7 +434,7 @@
   /* ───────────── workout ───────────── */
   function lvlHTML(e) {
     return '<div class="lvl" role="group" aria-label="Training level">' + e.lv.map(function (n, i) {
-      return '<button class="lv' + (i === S.level ? " on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '"><small>' + G.LEVELS[i] + "</small><b>" + n[0] + " × " + esc(n[1]) + "</b><span>" + esc(fmtW(n[2])) + "</span></button>";
+      return '<button class="lv' + (i === S.level ? " on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '"><small>' + G.LEVELS[i] + "</small><b>" + n[0] + " × " + esc(n[1]) + (e.timed ? " s" : "") + "</b><span>" + esc(fmtW(n[2], e.each)) + "</span>" + (e.per ? "<span>per " + e.per + "</span>" : "") + "</button>";
     }).join("") + "</div>";
   }
   function logHTML(e) {
@@ -422,11 +444,11 @@
       var r = rows[i] || ["", "", 0];
       html += '<div class="lr' + (r[2] ? " done" : "") + '" data-i="' + i + '"><span class="lr-n">' + (i + 1) + "</span>" +
         '<label><input id="w-' + e.id + '-' + i + '" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="' + esc(wph) + '" value="' + esc(r[0]) + '" data-f="0" aria-label="Weight in kg, set ' + (i + 1) + '"><small>kg</small></label>' +
-        '<label><input id="r-' + e.id + '-' + i + '" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="' + esc(reps) + '" value="' + esc(r[1]) + '" data-f="1" aria-label="Reps, set ' + (i + 1) + '"><small>reps</small></label>' +
+        '<label><input id="r-' + e.id + '-' + i + '" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="' + esc(reps) + '" value="' + esc(r[1]) + '" data-f="1" aria-label="' + (e.timed ? "Seconds" : "Reps") + ", set " + (i + 1) + '"><small>' + (e.timed ? "sec" : "reps") + "</small></label>" +
         '<button class="tick" data-act="set" data-i="' + i + '" aria-pressed="' + !!r[2] + '" aria-label="Mark set ' + (i + 1) + ' done">' + I.check + "</button></div>";
     }
     var rpe = '<option value="">–</option>'; for (var q = 1; q <= 10; q++) rpe += '<option value="' + q + '"' + (String(lx.rpe) === String(q) ? " selected" : "") + ">" + q + "</option>";
-    return '<div class="log"><div class="log-h"><h5>Log your sets</h5><span>Rest ' + esc(e.rl || e.r + " s") + ' between sets</span></div><p class="log-swap" hidden></p><div class="log-rows">' + html + "</div>" +
+    return '<div class="log"><div class="log-h"><h5>Log your sets</h5><span>Rest ' + esc(e.rl || e.r + " s") + ' between sets' + (e.per ? " · reps per " + e.per : "") + '</span></div><p class="log-swap" hidden></p><div class="log-rows">' + html + "</div>" +
       '<div class="log-f"><label class="rpe">RPE<select id="rpe-' + e.id + '" data-f="rpe" aria-label="Rate of perceived exertion">' + rpe + '</select></label><input class="note-in" id="note-' + e.id + '" data-f="note" maxlength="160" placeholder="Notes for next time" value="' + esc(lx.note || "") + '" aria-label="Notes"></div></div>';
   }
   function tlHTML(t) {
@@ -444,10 +466,9 @@
     return '<section class="alts" aria-label="Alternatives to ' + esc(e.n) + '"><div class="alts-h"><h4>Alternatives</h4>' +
       '<p>Station taken, or the movement doesn’t feel right? Swap in one of these and keep the same sets, reps and tempo. Start light and leave 1–2 reps in reserve.</p></div><div class="alt-g">' +
       e.alt.map(function (a, i) {
-        var q = "https://www.youtube.com/results?search_query=" + encodeURIComponent(a[1] + " proper form");
         return '<article class="alt"><div class="alt-top"><span class="alt-ic">' + (KIND[a[0]] || I.dumbbell) + '</span><div><h5>' + esc(a[1]) + "</h5><small>" + esc(a[2]) + "</small></div></div><p>" + esc(a[3]) + "</p>" +
-          '<div class="alt-m" hidden></div><div class="alt-a">' + (G3 && G3.has(e.id + "~" + i) ? '<button class="alt-3d" data-act="alt3d" data-i="' + i + '" aria-expanded="false">3D view</button>' : "") + '<button class="alt-use" data-act="alt" data-i="' + i + '" aria-pressed="false">Swap in</button>' +
-          '<a class="alt-yt" href="' + q + '" target="_blank" rel="noopener noreferrer" aria-label="Watch ' + esc(a[1]) + ' form tutorials on YouTube, opens in a new tab">Watch form ' + I.ext + "</a></div></article>";
+          '<div class="alt-m" hidden></div><div class="alt-a">' + (G3 && G3.has(altMove(e, i)) ? '<button class="alt-3d" data-act="alt3d" data-i="' + i + '" aria-expanded="false">3D view</button>' : "") + '<button class="alt-use" data-act="alt" data-i="' + i + '" aria-pressed="false">Swap in</button>' +
+          '<button class="alt-yt" data-act="reel" data-i="' + i + '" aria-label="Watch ' + esc(a[1]) + ' form videos">Watch form ' + I.play + "</button></div></article>";
       }).join("") + "</div></section>";
   }
   /* reflect the chosen swap (saved per day as x[id].a = 1…3, 0 = the planned exercise) */
@@ -467,9 +488,9 @@
   }
   /* real-time 3D demo (when one exists for the exercise): mounted later, photos stay as the fallback and as a tab */
   function host3d(e, mini) {
-    if (!G3 || !G3.has(e.id)) return "";
-    return (mini ? "" : '<div class="seg vt" role="group" aria-label="Demo type"><button type="button" data-act="view" data-v="3d" aria-pressed="false">3D</button><button type="button" data-act="view" data-v="photo" aria-pressed="true">Photos</button></div>') +
-      '<div class="g3-host" data-move="' + e.id + '" data-t="[' + e.t.join(",") + ']" data-label="' + esc(e.n) + ' in 3D"' + (mini ? ' data-mini="1"' : "") + "></div>";
+    if (!G3 || !G3.has(e.mv)) return "";
+    return (mini ? "" : '<div class="seg vt" role="group" aria-label="Demo type"><button type="button" data-act="view" data-v="3d" aria-pressed="false">3D</button><button type="button" data-act="view" data-v="photo" aria-pressed="true">' + (e.still ? "Start / End" : "Photos") + '</button></div>') +
+      '<div class="g3-host" data-move="' + e.mv + '" data-t="[' + e.t.join(",") + ']" data-label="' + esc(e.n) + ' in 3D"' + (mini ? ' data-mini="1"' : "") + "></div>";
   }
   var view3d = "3d";
   try { if (localStorage.getItem("gym7.view") === "photo") view3d = "photo"; } catch (e) { /* default */ }
@@ -494,9 +515,10 @@
     $$(".g3-host:not([data-m])", root).forEach(function (h) {
       h.setAttribute("data-m", "1");
       var box = h.closest(".ex-m") || h.closest(".hero-demo"), cs = getComputedStyle(h), bg = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
-      G3.mount(h, h.getAttribute("data-move"), { tempo: JSON.parse(h.getAttribute("data-t")), label: h.getAttribute("data-label"), mini: h.hasAttribute("data-mini"),
-        accent: (cs.getPropertyValue("--accent") || "#0071e3").trim(), dark: bg[0] + bg[1] + bg[2] < 200 }).then(function () {
+      G3.mount(h, h.getAttribute("data-move"), { tempo: JSON.parse(h.getAttribute("data-t")), label: h.getAttribute("data-label"), mini: h.hasAttribute("data-mini"), motion: !h.hasAttribute("data-cam"),
+        accent: (cs.getPropertyValue("--accent") || "#0071e3").trim(), dark: bg[0] + bg[1] + bg[2] < 200 }).then(function (st) {
         if (!box) return;
+        if (h.hasAttribute("data-cam")) { st.def.cues.forEach(function (c) { c.pins = []; }); st.views.tq = JSON.parse(h.getAttribute("data-cam")); st.setView("tq", true); }      // home cards: one fixed camera, no markers
         setTimeout(function () { diag3d(null); }, 9000);
         box.setAttribute("data-3d", "1");
         if (box.classList.contains("ex-m")) setView(box, view3d);
@@ -504,21 +526,23 @@
     });
   }
   function exHTML(e, i) {
-    var photo = e.ph !== 0, img = "img/" + e.img, yt = "https://www.youtube.com/results?search_query=" + encodeURIComponent(e.yt);
+    var photo = e.ph !== 0, img = "img/" + e.img, map = "img/" + (e.map || e.img) + "-m.jpg", clips = G.clipsFor(e.id).length;
     var player = playerHTML(e, i > 0);
     return '<article class="ex" id="ex-' + e.id + '" data-ex="' + e.id + '">' +
-      '<header class="ex-h"><span class="ex-n">' + pad(i + 1) + '</span><div class="ex-t"><h3>' + esc(e.n) + '</h3><p>' + esc(e.eq) + '</p></div><div class="ex-c"><span>Tempo <b>' + e.t.join("-") + '</b></span><span>Rest <b>' + esc(e.rl || e.r + " s") + "</b></span></div></header>" +
+      '<header class="ex-h"><span class="ex-n">' + pad(i + 1) + '</span><div class="ex-t"><h3>' + esc(e.n) + '</h3><p>' + esc(e.eq) + '</p></div><div class="ex-c"><span>' + (e.timed ? "Hold <b>" + esc(e.lv[S.level][1]) + " s" : "Tempo <b>" + e.t.join("-")) + '</b></span><span>Rest <b>' + esc(e.rl || e.r + " s") + "</b></span></div></header>" +
       '<div class="ex-g"><div class="ex-m" data-view="photo" style="--ar:' + (photo ? e.ar : 1.6) + '">' + host3d(e, false) + player +
       (e.note ? '<p class="note"><b>Photo note</b> ' + esc(e.note) + "</p>" : "") +
-      '<a class="yt" href="' + yt + '" target="_blank" rel="noopener noreferrer"><span class="yt-poster" style="background-image:url(\'' + (photo ? img + "-s.jpg" : img + "-m.jpg") + '\')"></span><span class="yt-play">' + I.play + '</span><span class="yt-t"><b>Watch form tutorials</b><small>YouTube · opens in a new tab</small></span><span class="yt-x">' + I.ext + "</span></a></div>" +
+      '<button class="yt" data-act="reel" aria-label="Watch ' + esc(e.n) + ' form videos"><span class="yt-poster" style="background-image:url(\'' + (photo ? img + "-s.jpg" : map) + '\')"></span><span class="yt-play">' + I.play + '</span><span class="yt-t"><b>Watch form videos</b><small>' + clips + ' videos · play right here</small></span><span class="yt-x">' + I.right + "</span></button></div>" +
       '<div class="ex-i">' + lvlHTML(e) +
-      '<div class="mus"><img class="mus-img" src="' + img + '-m.jpg" alt="Muscle map for ' + esc(e.n) + '" loading="lazy"><div class="mus-l"><h5>Primary</h5><p class="tags">' + e.p1.map(function (x) { return '<span class="tg p1">' + esc(x) + "</span>"; }).join("") + '</p><h5>Secondary</h5><p class="tags">' + e.p2.map(function (x) { return '<span class="tg p2">' + esc(x) + "</span>"; }).join("") + '</p><h5>Grip &amp; stance</h5><p class="grip">' + esc(e.grip) + "</p></div></div>" +
+      '<div class="mus"><img class="mus-img" src="' + map + '" alt="Muscle map for ' + esc(e.n) + '" loading="lazy"><div class="mus-l"><h5>Primary</h5><p class="tags">' + e.p1.map(function (x) { return '<span class="tg p1">' + esc(x) + "</span>"; }).join("") + '</p><h5>Secondary</h5><p class="tags">' + e.p2.map(function (x) { return '<span class="tg p2">' + esc(x) + "</span>"; }).join("") + '</p><h5>Grip &amp; stance</h5><p class="grip">' + esc(e.grip) + "</p></div></div>" +
       '<ol class="steps">' + e.st.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div></div>" +
       '<div class="dd"><div class="do"><h5>' + I.check + ' Correct form</h5><ul>' + e.ok.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ul></div><div class="dont"><h5>' + I.x + ' Common mistakes</h5><ul>' + e.no.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></div></div>" +
       altHTML(e) + logHTML(e) + "</article>";
   }
   function renderWorkout() {
     var d = dayOf(sel), ex = exList(d);
+    ["warmup", "workout"].forEach(function (id) { $("#" + id).hidden = $('.gnav-links [data-scroll="' + id + '"]').hidden = !!d.rest; });
+    if (d.rest) { $("#workBody").innerHTML = ""; return; }
     $("#workTitle").textContent = d.title + ".";
     $("#workEye").textContent = d.name + " · " + ex.length + " exercises · " + ex.reduce(function (a, e) { return a + setsOf(e); }, 0) + " sets";
     var seg = '<div class="seg" role="group" aria-label="Training level">' + G.LEVELS.map(function (n, i) { return '<button class="' + (i === S.level ? "on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '">' + n + "</button>"; }).join("") + "</div>";
@@ -538,6 +562,9 @@
   }
   function renderCool() {
     var d = dayOf(sel), html = "";
+    $("#coolEye").textContent = d.rest ? "Rest day · 10 min" : "After you lift · 5–10 min";
+    $("#coolH").textContent = d.rest ? "Stretch." : "Cool-down.";
+    $("#coolSub").textContent = (d.rest ? "Easy stretches for your whole body." : "Stretches matched to the muscles you just trained.") + " Hold each for 30 seconds, breathe slowly, and never bounce.";
     d.stretch.forEach(function (g) {
       html += '<section class="blk"><header class="blk-h"><h3>' + esc(G.STRETCH[g].n) + '</h3><span class="blk-t">Hold 30 s · breathe · never bounce</span></header><div class="mvs">' + G.STRETCH[g].moves.map(function (m) { return stretchCard(g, m); }).join("") + "</div></section>";
     });
@@ -553,7 +580,7 @@
   function renderHabits() {
     var h = (S.log[sel] && S.log[sel].h) || {};
     var el = $("#habits"); if (!el) return;
-    el.innerHTML = G.HABITS.map(function (x) {
+    el.innerHTML = G.HABITS.filter(function (x) { return !dayOf(sel).rest || !/^(warm|sets|cool)$/.test(x.id); }).map(function (x) {
       return '<button class="hb' + (h[x.id] ? " on" : "") + '" data-act="habit" data-id="' + x.id + '" aria-pressed="' + !!h[x.id] + '"><i>' + I.check + "</i><span><b>" + esc(x.n) + "</b><small>" + esc(x.d) + "</small></span></button>";
     }).join("");
   }
@@ -574,12 +601,12 @@
       '<details class="hd"><summary><span>Warm-up sets</span><i>' + I.plus + '</i></summary><div class="hd-b"><div class="rir sets">' + o.warmsets.map(function (r) { return "<div><b>" + r[0] + "</b><span>" + r[1] + "</span></div>"; }).join("") + '</div><p class="mini">Percent of your working weight. Rest 60–90 s between warm-up sets.</p><p class="rule-t">' + esc(o.deload) + "</p></div></details>" +
       '<details class="hd"><summary><span>Good form checklist</span><i>' + I.plus + '</i></summary><div class="hd-b"><ul class="chk">' + H.form.map(function (s) { return "<li>" + I.check + esc(s) + "</li>"; }).join("") + "</ul></div></details>" +
       '<details class="hd"><summary><span>Recovery &amp; nutrition</span><i>' + I.plus + '</i></summary><div class="hd-b"><dl class="rec">' + H.recovery.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("") + "</dl></div></details>" +
-      '<details class="hd"><summary><span>Incline treadmill walking</span><i>' + I.plus + '</i></summary><div class="hd-b"><div class="rir tm">' + H.treadmill.settings.map(function (r) { return "<div><b>" + r[1] + "</b><span>" + r[0] + "</span></div>"; }).join("") +
-      '</div><div class="two"><div><h5>Do</h5><ul class="chk">' + H.treadmill.cues.map(function (s) { return "<li>" + I.check + esc(s) + "</li>"; }).join("") + '</ul></div><div><h5>Avoid</h5><ul class="chk bad">' + H.treadmill.mistakes.map(function (s) { return "<li>" + I.x + esc(s) + "</li>"; }).join("") + '</ul></div></div><button class="btn ghost" data-act="lightbox" data-src="img/treadmill.jpg" data-alt="Good form for incline treadmill walking">Open the form guide</button></div></details></div>';
+      (PLAN.home ? "" : '<details class="hd"><summary><span>Incline treadmill walking</span><i>' + I.plus + '</i></summary><div class="hd-b"><div class="rir tm">' + H.treadmill.settings.map(function (r) { return "<div><b>" + r[1] + "</b><span>" + r[0] + "</span></div>"; }).join("") +
+      '</div><div class="two"><div><h5>Do</h5><ul class="chk">' + H.treadmill.cues.map(function (s) { return "<li>" + I.check + esc(s) + "</li>"; }).join("") + '</ul></div><div><h5>Avoid</h5><ul class="chk bad">' + H.treadmill.mistakes.map(function (s) { return "<li>" + I.x + esc(s) + "</li>"; }).join("") + '</ul></div></div><button class="btn ghost" data-act="lightbox" data-src="img/treadmill.jpg" data-alt="Good form for incline treadmill walking">Open the form guide</button></div></details>') + "</div>";
   }
 
   /* ───────────── media: auto-playing photo loops & animated figures ───────────── */
-  var motion = true, pio = null, PL = [];
+  var motion = true, covered = false, pio = null, PL = [];      // covered = a form video is playing on top
   function mountMedia(root) {
     P.prune();
     PL = PL.filter(function (pl) { if (pl.el.isConnected) return true; pl.an.forEach(function (x) { x.cancel(); }); return false; });
@@ -620,12 +647,13 @@
     });
   }
   function applyPlay(pl) {
-    var run = motion && pl.vis;
+    var run = motion && !covered && pl.vis;
     pl.an.forEach(function (x) {
       if (run) { if (x.playState !== "running") x.play(); }
       else { if (x.playState === "running") x.pause(); if (!motion) x.currentTime = pl.rest; }
     });
   }
+  function cover(on) { covered = on; P.setPaused(on || !motion); if (G3) G3.setPaused(on || !motion); PL.forEach(applyPlay); }
   function setMotion(on) {
     motion = on; P.setPaused(!on); if (G3) G3.setPaused(!on); document.documentElement.classList.toggle("paused", !on);
     PL.forEach(applyPlay);
@@ -711,6 +739,13 @@
     var y = el.getBoundingClientRect().top + window.pageYOffset - headerH() - 10;
     window.scrollTo({ top: y, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
+  /* the form videos of an exercise, or of alternative i */
+  function openReel(btn) {
+    var id = btn.closest(".ex").getAttribute("data-ex"), i = btn.getAttribute("data-i"), e = exList(dayOf(sel)).filter(function (x) { return x.id === id; })[0];
+    if (!e || !REEL) return;
+    var name = i === null ? e.n : e.alt[+i][1];
+    REEL.open({ title: name, clips: G.clipsFor(i === null ? e.id : altId(e, +i)), query: name + " proper form", onopen: function () { cover(true); }, onclose: function () { cover(false); } });
+  }
   function openLightbox(src, alt) {
     var lb = $("#lightbox"); $("img", lb).src = src; $("img", lb).alt = alt || ""; lb.hidden = false;
     requestAnimationFrame(function () { lb.classList.add("show"); $("button", lb).focus(); });
@@ -721,9 +756,13 @@
 
   document.addEventListener("click", function (ev) {
     var a = ev.target.closest("[data-act],[data-scroll]"); if (!a) return;
-    if (a.hasAttribute("data-scroll")) { ev.preventDefault(); scrollToId(a.getAttribute("data-scroll") === "top" ? "hero" : a.getAttribute("data-scroll")); return; }
+    if (a.hasAttribute("data-scroll")) {
+      ev.preventDefault(); if (a.classList.contains("skip")) focusPage();
+      if (!inPlan) window.scrollTo(0, 0); else scrollToId(a.getAttribute("data-scroll") === "top" ? "hero" : a.getAttribute("data-scroll"));
+      return;
+    }
     var act = a.getAttribute("data-act");
-    if (act === "sel") { select(a.getAttribute("data-date"), true); return; }
+    if (act === "sel") { ev.preventDefault(); select(a.getAttribute("data-date"), true); return; }
     if (act === "week") { select(iso(addDays(parseISO(sel), 7 * +a.getAttribute("data-d")))); return; }
     if (act === "today") { refreshToday(false); select(todayISO); return; }
     if (act === "month") { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +a.getAttribute("data-d"), 1); renderStreak(); return; }
@@ -765,7 +804,7 @@
       var ex3 = exList(dayOf(sel)).filter(function (x) { return x.id === ae.getAttribute("data-ex"); })[0];
       box.hidden = !open; a.setAttribute("aria-expanded", String(open)); a.textContent = open ? "Hide 3D" : "3D view";
       if (open && ex3 && !box.firstChild) {
-        box.innerHTML = '<div class="g3-host" data-move="' + ex3.id + "~" + ai3 + '" data-t="[' + ex3.t.join(",") + ']" data-label="' + esc(ex3.alt[+ai3][1]) + ' in 3D"></div>';
+        box.innerHTML = '<div class="g3-host" data-move="' + altMove(ex3, +ai3) + '" data-t="[' + ex3.t.join(",") + ']" data-label="' + esc(ex3.alt[+ai3][1]) + ' in 3D"></div>';
         mount3d(card);
       }
       return;
@@ -776,6 +815,7 @@
       arec.a = (arec.a | 0) === ai ? 0 : ai;
       touch(sel); syncAlt(axEl); return;
     }
+    if (act === "reel") { openReel(a); return; }
     if (act === "lightbox") { openLightbox(a.getAttribute("data-src"), a.getAttribute("data-alt")); return; }
     if (act === "closelb") { closeLightbox(); return; }
     if (act === "motion") { setMotion(!motion); return; }
@@ -802,6 +842,7 @@
   function refreshToday(jump) {
     var t = iso(new Date()); if (t === todayISO) return;
     var was = todayISO; todayISO = t;
+    if (!inPlan) { renderHome(); return; }
     if (jump && sel === was) select(t);
     else { renderSelector(); renderHero(); renderStreak(); mountMedia(document); refreshAll(); }
   }
@@ -810,8 +851,51 @@
     if (R.db && !R.off && Date.now() - R.last > 30000) pull();
   }
 
+  /* ───────────── home: one card per plan ───────────── */
+  function planCard(p) {
+    usePlan(p);
+    var d = dayOf(todayISO), ex = exList(d), st = statusOf(todayISO), run = streaks().cur, mv = demoOf(p.cover);
+    return '<a class="plan dc" data-day="' + p.accent + '" href="#' + p.id + '"><div class="hero-demo"><img src="img/plan-' + p.id + '.webp" alt="">' +
+      (G3 && G3.has(mv) ? '<div class="g3-host" data-move="' + mv + '" data-t="[' + G.X[p.cover].t.join(",") + ']" data-label="' + esc(G.X[p.cover].n) + ' in 3D" data-mini="1" data-cam="[' + p.cam.join(",") + ']"></div>' : "") + "</div>" +
+      '<div class="plan-b"><p class="plan-k">' + esc(p.tag) + "</p><h2>" + esc(p.name) + '</h2><p class="plan-d">' + esc(p.about) + "</p>" +
+      '<p class="plan-t"><small>Today</small><b>' + esc(d.title) + "</b><span>" + (st === "w" ? "Workout complete" : d.rest || st === "r" ? "Rest and stretch" : ex.length + " exercises · ≈ " + estMin(ex) + " min") + "</span></p>" +
+      '<p class="plan-f"><span class="btn primary" aria-hidden="true">Open plan</span>' + (run ? '<span class="plan-s">' + I.flame + run + " day streak</span>" : "") + "</p></div></a>";
+  }
+  function renderHome() {
+    var dt = parseISO(todayISO);
+    $("#homeEye").textContent = DOWN[dt.getDay()] + " · " + MONTHS[dt.getMonth()].slice(0, 3) + " " + dt.getDate();
+    $("#plans").innerHTML = G.PLANS.map(planCard).join("");
+    mountMedia($("#home"));
+  }
+
+  /* ───────────── which page is showing: #7-day, #6-day and #dumbbells open a plan, anything else is the home screen ───────────── */
+  function show(p) {
+    inPlan = !!p;
+    $("#home").hidden = inPlan; $("#plan").hidden = $(".dsel").hidden = $(".gnav-links").hidden = $("#navBack").hidden = $("#navStreak").hidden = !inPlan;
+    $("#brandName").textContent = p ? p.name : "Gym Tracker";
+    document.title = p ? p.name : "Gym Tracker";
+    $("#footNote").textContent = p ? p.foot : G.HOME_NOTE;
+    stopHold(); stopRest(false); clearTimeout(toast.t); $("#toast").hidden = true;
+  }
+  function focusPage() { $(inPlan ? "#plan" : "#home").focus({ preventScroll: true }); }
+  function route() {
+    var h = (location.hash || "").slice(1).split("/"), p = G.PLANS.filter(function (x) { return x.id === h[0]; })[0], date = h[1];
+    if (DEBUG && validISO(h[0])) { p = G.PLANS[0]; date = h[0]; }      // a date in the address is honoured only by the local test harness
+    if (!p) {
+      if (h[0]) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sandboxed */ } }
+      flushNow(); show(null); document.documentElement.setAttribute("data-day", "mon"); renderHome(); syncHeader();
+      return;
+    }
+    usePlan(p); show(p);
+    sel = DEBUG && validISO(date) ? date : todayISO;
+    calMonth = new Date(parseISO(sel).getFullYear(), parseISO(sel).getMonth(), 1);
+    $("#workSub").textContent = p.work; $("#handSub").textContent = p.hand;
+    renderHandbook(); renderAll(); drawSync(); pull();
+  }
+
   /* ───────────── boot ───────────── */
   function renderAll(fromSelect) {
+    if (!inPlan) { renderHome(); return; }
     setAccent();
     renderSelector(); renderHero(); renderStreak(); renderWarm(); renderWorkout(); renderCool(); renderTips();
     $("#warmTitle").textContent = "Warm-up.";
@@ -820,18 +904,10 @@
     if (fromSelect) { /* keep the reader where they are */ }
   }
   function boot() {
-    loadLocal();
-    /* always open on today; a date in the hash is honoured only by the local test harness */
-    var h = (location.hash || "").slice(1);
-    sel = DEBUG && validISO(h) ? h : todayISO;
-    if (!DEBUG && location.hash) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sandboxed */ } }
-    calMonth = new Date(parseISO(sel).getFullYear(), parseISO(sel).getMonth(), 1);
-    renderHandbook();
-    renderAll();
+    route();
     setMotion(true);
-    drawSync();
     connect(0);
-    if (DEBUG) window.addEventListener("hashchange", function () { var x = (location.hash || "").slice(1); if (validISO(x) && x !== sel) select(x); });
+    window.addEventListener("hashchange", function () { route(); window.scrollTo(0, 0); focusPage(); });
     document.addEventListener("visibilitychange", function () { if (document.hidden) flushNow(); else onReturn(); });
     window.addEventListener("pagehide", flushNow);
     window.addEventListener("focus", onReturn);
@@ -839,6 +915,6 @@
     setInterval(function () { refreshToday(false); }, 60000);
     document.documentElement.classList.add("ready");
   }
-  if (DEBUG) window.__gym = { S: S, R: R, select: select, streaks: streaks, progress: progress, setStatus: setStatus, renderAll: renderAll, refreshToday: refreshToday, flushNow: flushNow, sel: function () { return sel; }, today: function () { return todayISO; } };
+  if (DEBUG) window.__gym = { S: S, R: R, select: select, streaks: streaks, progress: progress, setStatus: setStatus, renderAll: renderAll, refreshToday: refreshToday, flushNow: flushNow, sel: function () { return sel; }, today: function () { return todayISO; }, plan: function () { return PLAN.id; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

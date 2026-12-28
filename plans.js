@@ -8,8 +8,19 @@
      each   1 = the weight is for one dumbbell, or for one side
      per    what the reps count for, when it isn't the whole set: "leg", "arm" or "side"
      timed  1 = held for seconds instead of counted in reps
+     still  1 = its two pictures are stills of the 3D demo, not photos
      k, tip the icon and the one-line cue for when it is offered as an alternative
-     alt    ids: an exercise, or "<exercise>~<n>" for alternative n (from 0) of an exercise in data.js */
+     alt    ids: an exercise, or "<exercise>~<n>" for alternative n (from 0) of an exercise in data.js
+
+   A plan (G.PLANS, at the end) has:
+     id, key            its address (#id) and where its log is saved. Never change a key: the log saved under it would be left behind
+     accent, cover, cam its home card: colour, 3D demo and camera [turn, height, distance]
+     tag, about         texts on the home card
+     days, warm         the seven days, shaped as in data.js, and the warm-up blocks. A day with rest: 1 is a planned rest day
+     demo               corrected demos to use in place of the originals
+     home               1 = made for home, so the treadmill guide is left out
+     synced             1 = also synced when the page runs as a Claude artifact (only the 7-Day Gym ever did)
+     work, hand, foot   texts on the plan's page */
 (function () {
   "use strict";
   var G = window.GYM, X = G.X;
@@ -468,6 +479,8 @@
   var W_BAR = "Weights are starting ranges. Pick one that leaves you 1–2 good reps in reserve, and add a little when every set feels solid.";
   var W_DB = "“Each” means per dumbbell. If your dumbbells are too light, slow the lowering to 4 seconds or add reps. If they are too heavy, use one with both hands.";
 
+  var SIDE = { note: "", each: 1, ph: 1, ar: 0.94, still: 1 };      // the PDF has no photos of this one, so show stills of the 3D demo
+
   var SIX = [
     {
       id: "mon", dow: 1, short: "Mon", name: "Monday", title: "Chest Day", word: "Chest", muscles: "Chest · Front Delts · Triceps",
@@ -489,7 +502,7 @@
     },
     {
       id: "thu", dow: 4, short: "Thu", name: "Thursday", title: "Shoulder Day", word: "Shoulders", muscles: "Delts · Traps",
-      ex: ["barbell_ohp", "arnold_press", ["db_side_raise", { note: "", each: 1 }], "face_pull", "barbell_shrug"],
+      ex: ["barbell_ohp", "arnold_press", ["db_side_raise", SIDE], "face_pull", "barbell_shrug"],
       stretch: ["shoulders", "chest", "back"], prio: "shoulder",
       tips: [["Weights", W_BAR], ["Focus", "Press heavy, raise light. Side raises and face pulls work best with weights you fully control."], ["Tip", "Don’t skip face pulls: they balance all the pressing and keep your shoulders happy."]]
     },
@@ -531,7 +544,7 @@
       id: "thu", dow: 4, short: "Thu", name: "Thursday", title: "Shoulders", word: "Shoulders", muscles: "Delts · Traps",
       ex: [
         ["db_overhead_press", { n: "Dumbbell Shoulder Press", eq: "Dumbbells", grip: "Overhand grip, palms facing forward", each: 1, alt: ["arnold_press", "db_overhead_press~2", "front_raise"] }],
-        ["db_side_raise", { note: "", each: 1, alt: ["front_raise", "arnold_press", "reverse_fly"] }], "front_raise", "reverse_fly"
+        ["db_side_raise", { note: "", each: 1, ph: 1, ar: 0.94, still: 1, alt: ["front_raise", "arnold_press", "reverse_fly"] }], "front_raise", "reverse_fly"
       ],
       stretch: ["shoulders", "chest", "back"], prio: "shoulder",
       tips: [["Weights", W_DB], ["Focus", "Press with your heavier pair, then drop to a light pair for the three raises."], ["Tip", "Only have one pair? Do the raises one arm at a time and slow them down."]]
@@ -582,18 +595,27 @@
   };
 
   G.ONLY_ALT = ONLY_ALT;
+  /* lines of page text that differ between the plans */
+  var VIDEOS = " Form videos stream from YouTube and belong to their creators.";
+  var OWN = { work: "Each demo plays at the exercise’s own tempo. The first number is the move, the second the hold and the third the return. Pick your level and log every set.", hand: "Progressive overload, recovery and form. The same rules fit every plan." };
+  G.HOME_NOTE = "Each plan keeps its own log and streak on this device." + VIDEOS;
   G.PLANS = [
     {
-      id: "7-day", key: "gym7.v1", name: "7-Day Gym", accent: "mon", cover: "wide_pulldown", days: G.DAYS, warm: G.WARM, synced: 1,
-      tag: "7 workouts · full gym", about: "A different focus every day: upper torso, arms, shoulders and abs, back, chest and legs."
+      id: "7-day", key: "gym7.v1", name: "7-Day Gym", accent: "mon", cover: "wide_pulldown", cam: [35, 14, 0.9], days: G.DAYS, warm: G.WARM, synced: 1,
+      tag: "7 workouts · full gym", about: "A different focus every day: upper torso, arms, shoulders and abs, back, chest and legs.",
+      work: "Each photo pair plays at your plan’s tempo. The first number is the move, the second the hold and the third the return. Pick your level and log every set.",
+      hand: "Progressive overload, recovery and form, taken from your plan.",
+      foot: "Plan, photos and tips are from your 7-Day Gym Workout Schedule PDF." + VIDEOS
     },
     {
-      id: "6-day", key: "gym6.v1", name: "6-Day Gym", accent: "fri", cover: "deadlift", days: SIX, warm: G.WARM, demo: BETTER,
-      tag: "6 workouts · full gym", about: "The classic split with the classic lifts: chest, back, legs, shoulders, arms, then legs and abs. Sunday off."
+      id: "6-day", key: "gym6.v1", name: "6-Day Gym", accent: "fri", cover: "deadlift", cam: [56, 11, 0.74], days: SIX, warm: G.WARM, demo: BETTER,
+      tag: "6 workouts · full gym", about: "The classic split with the classic lifts: chest, back, legs, shoulders, arms, then legs and abs. Sunday off.",
+      work: OWN.work, hand: OWN.hand, foot: "A classic body-part split written for this site. Photos of the exercises it shares with the 7-Day Gym are from your PDF." + VIDEOS
     },
     {
-      id: "dumbbells", key: "gymdb.v1", name: "Dumbbells Only", accent: "sat", cover: "db_lunge", days: DUMB, warm: DUMB_WARM, demo: BETTER, home: 1,
-      tag: "6 workouts · just dumbbells", about: "Train at home or anywhere with a pair of dumbbells. No bench, no machines. Sunday off."
+      id: "dumbbells", key: "gymdb.v1", name: "Dumbbells Only", accent: "sat", cover: "db_lunge", cam: [44, 11, 0.7], days: DUMB, warm: DUMB_WARM, demo: BETTER, home: 1,
+      tag: "6 workouts · just dumbbells", about: "Train at home or anywhere with a pair of dumbbells. No bench, no machines. Sunday off.",
+      work: OWN.work, hand: OWN.hand, foot: "A dumbbell plan written for this site. Photos of the exercises it shares with the 7-Day Gym are from your PDF." + VIDEOS
     }
   ];
 })();
