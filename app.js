@@ -1,0 +1,844 @@
+/* 7-Day Gym — app logic: streaks, day/date selection, set logging, timers, auto-playing media. */
+(function () {
+  "use strict";
+  var G = window.GYM, P = window.Poses, G3 = window.Gym3D || null;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+
+  /* ───────────── dates ───────────── */
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var DOWN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseISO(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function dayDiff(a, b) { return Math.round((b - a) / 864e5); }
+  function weekStart(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
+  function validISO(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parseISO(s)) === s; }
+  var todayISO = iso(new Date());
+  var DEBUG = location.search.indexOf("debug") >= 0;
+  var byDow = {}; G.DAYS.forEach(function (d) { byDow[d.dow] = d; });
+  function dayOf(s) { return byDow[parseISO(s).getDay()]; }
+
+  /* ───────────── icons ───────────── */
+  var SV = function (p, x) { return '<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" ' + (x || 'fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"') + '>' + p + "</svg>"; };
+  var I = {
+    check: SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    play: SV('<path d="M8 5.5v13l11-6.5z"/>', 'fill="currentColor"'),
+    pause: SV('<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>', 'fill="currentColor"'),
+    flame: SV('<path d="M12.4 2.2c.4 3.1 2 4.5 3.6 6.2 1.5 1.7 3 3.5 3 6.4a7 7 0 0 1-14 0c0-2.2 1-3.8 2.2-5 .3 1.4 1 2.2 2 2.6C8.8 8.6 10 4.8 12.4 2.2z"/>', 'fill="currentColor"'),
+    left: SV('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
+    right: SV('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
+    ext: SV('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+    timer: SV('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/>'),
+    x: SV('<path d="M6 6l12 12M18 6L6 18"/>'),
+    plus: SV('<path d="M12 5v14M5 12h14"/>'),
+    dumbbell: SV('<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>')
+  };
+  /* equipment icons for the alternatives */
+  var KIND = {
+    db: I.dumbbell,
+    bb: SV('<path d="M2 12h20M5.5 8.5v7M8.5 6v12M15.5 6v12M18.5 8.5v7"/>'),
+    cable: SV('<circle cx="12" cy="4.8" r="2.2"/><path d="M12 7v7M7.8 14h8.4l-1.7 5.6H9.5z"/>'),
+    machine: SV('<rect x="4" y="3.5" width="6.5" height="17" rx="1.6"/><path d="M4 8h6.5M4 12h6.5M4 16h6.5M10.5 6H16a3 3 0 0 1 3 3v2.5M15 20.5V15h5"/>'),
+    body: SV('<circle cx="12" cy="4.6" r="2.2"/><path d="M12 7.2v7.3M7 10.4h10M12 14.5L8.8 21M12 14.5l3.2 6.5"/>'),
+    band: SV('<rect x="6.5" y="3" width="11" height="18" rx="5.5"/><rect x="10" y="6.6" width="4" height="10.8" rx="2"/>')
+  };
+
+  /* ───────────── state & persistence ─────────────
+     Everything lives in S. It is cached in localStorage and, when the page's db is available,
+     synced to one private document per month (data/users/<id>/m2026-11) plus a prefs document. */
+  var LS = "gym7.v1";
+  var S = { v: 1, level: 0, pu: 0, log: {} };
+  var sel = todayISO, calMonth = null;
+  var saveT = null, lsOK = true;
+
+  function normDay(d) {
+    if (!d || typeof d !== "object") d = {};
+    if (d.s !== "w" && d.s !== "r") d.s = "";
+    ["w", "x", "c", "h"].forEach(function (k) { if (!d[k] || typeof d[k] !== "object" || Array.isArray(d[k])) d[k] = {}; });
+    d.u = +d.u || 0;
+    Object.keys(d.x).forEach(function (id) {
+      var r = d.x[id];
+      if (!r || typeof r !== "object") { delete d.x[id]; return; }
+      r.s = (Array.isArray(r.s) ? r.s : []).map(function (q) {
+        if (Array.isArray(q)) return [q[0] == null ? "" : String(q[0]), q[1] == null ? "" : String(q[1]), q[2] ? 1 : 0];
+        q = q || {};
+        return [q.w == null ? "" : String(q.w), q.r == null ? "" : String(q.r), q.d ? 1 : 0];
+      });
+      r.a = r.a | 0;
+    });
+    return d;
+  }
+  /* remote shape: sets as objects, because nested arrays are not safe in every document store */
+  function packDay(d) {
+    var o = JSON.parse(JSON.stringify(d));
+    Object.keys(o.x || {}).forEach(function (id) {
+      o.x[id].s = (o.x[id].s || []).map(function (q) { q = q || []; return { w: String(q[0] || ""), r: String(q[1] || ""), d: q[2] ? 1 : 0 }; });
+    });
+    return o;
+  }
+  /* snapshots from the db are frozen: always clone before keeping them */
+  function unpackDay(d) { return normDay(JSON.parse(JSON.stringify(d || {}))); }
+
+  function dayLog(k, make) {
+    var l = S.log[k];
+    if (!l && make) l = S.log[k] = { s: "", w: {}, x: {}, c: {}, h: {}, u: 0 };
+    return l;
+  }
+  function touch(k) {
+    var l = dayLog(k, true); l.u = Date.now();
+    R.dirty["m" + k.slice(0, 7)] = 1;
+    scheduleSave();
+  }
+  function touchPrefs() { S.pu = Date.now(); R.dirty.prefs = 1; scheduleSave(); }
+  function clampLevel(n) { n = n | 0; return n < 0 ? 0 : n > 2 ? 2 : n; }
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(LS);
+      if (raw) {
+        var o = JSON.parse(raw);
+        if (o && o.log && typeof o.log === "object") {
+          S.level = clampLevel(o.level); S.pu = +o.pu || 0; S.log = {};
+          Object.keys(o.log).forEach(function (k) { if (validISO(k)) S.log[k] = normDay(o.log[k]); });
+        }
+      }
+    } catch (e) { lsOK = false; }
+  }
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(S)); lsOK = true; } catch (e) { lsOK = false; } }
+  function scheduleSave() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () { saveT = null; saveLocal(); flushRemote(); drawSync(); }, 700);
+  }
+  function flushNow() {
+    commitInput();
+    if (saveT) { clearTimeout(saveT); saveT = null; saveLocal(); flushRemote(); }
+  }
+
+  var R = { db: null, uid: null, ready: false, dirty: {}, busy: false, pulling: false, last: 0, off: false, fail: 0, state: "" };
+  var HARD = ["invalid_argument", "quota_exceeded", "revoked", "not_granted", "capability_disabled", "capability_removed", "transform_error"];
+  function withTimeout(p, ms) {
+    return new Promise(function (res, rej) { var t = setTimeout(function () { rej({ code: "unavailable" }); }, ms); p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); }); });
+  }
+  function drawSync() {
+    var el = $("#syncNote"); if (!el) return;
+    var txt, cls = "";
+    if (R.state === "ok") { txt = "Synced. Your log is private to you."; cls = "ok"; }
+    else if (R.state === "full") { txt = "Storage for this page is full, so new entries are saved on this device only."; cls = "warn"; }
+    else if (R.state === "retry") { txt = "Couldn’t sync just now. Your log is saved on this device and sync retries with your next change."; cls = "warn"; }
+    else if (!lsOK) { txt = "This view can’t store data, so your log won’t be kept after you close it."; cls = "warn"; }
+    else txt = "Saved on this device.";
+    el.textContent = txt; el.className = "sync" + (cls ? " " + cls : "");
+  }
+  function setSync(s) { R.state = s; drawSync(); }
+  function rerenderSoft() {
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { refreshAll(); renderStreak(); renderSelector(); } else renderAll();
+  }
+  /* the runtime may attach window.claude a moment after this script runs, so look a few times */
+  function connect(n) {
+    if (R.db || R.off) return;
+    var c = window.claude;
+    if (!c || typeof c.use !== "function") { if (n < 6) setTimeout(function () { connect(n + 1); }, 400 * (n + 1)); return; }
+    Promise.all([c.use("db"), c.use("user")]).then(function (r) {
+      var db = r[0], user = r[1];
+      if (!db || !user || typeof user.id !== "function") return null;
+      return Promise.resolve(user.id()).then(function (id) {
+        if (!id) return;
+        R.db = db; R.uid = String(id);
+        pull();
+      });
+    }).catch(function () { /* stay local */ });
+  }
+  function pull() {
+    if (!R.db || R.off || R.pulling) return;
+    var col;
+    try { col = R.db.collection("data/users/" + R.uid); } catch (e) { R.off = true; return; }
+    R.pulling = true; R.last = Date.now();
+    withTimeout(col.get(), 10000).then(function (snap) {
+      R.pulling = false;
+      var remoteU = {}, changed = false, seenPrefs = false;
+      ((snap && snap.docs) || []).forEach(function (d) {
+        if (!d || d.exists === false) return;
+        var data = d.data() || {};
+        if (d.id === "prefs") {
+          seenPrefs = true;
+          if ((+data.u || 0) > (S.pu || 0)) { S.level = clampLevel(data.level); S.pu = +data.u; changed = true; }
+          else if ((+data.u || 0) < (S.pu || 0)) R.dirty.prefs = 1;
+        } else if (/^m\d{4}-\d{2}$/.test(d.id) && data.days && typeof data.days === "object") {
+          Object.keys(data.days).forEach(function (k) {
+            if (!validISO(k) || k.slice(0, 7) !== d.id.slice(1)) return;
+            var rd = data.days[k] || {}, ld = S.log[k], ru = +rd.u || 0;
+            remoteU[k] = ru;
+            if (!ld || ru > (ld.u || 0)) { S.log[k] = unpackDay(rd); changed = true; }
+          });
+        }
+      });
+      if (!seenPrefs && S.pu) R.dirty.prefs = 1;
+      Object.keys(S.log).forEach(function (k) { if ((S.log[k].u || 0) > (remoteU[k] || 0)) R.dirty["m" + k.slice(0, 7)] = 1; });
+      R.ready = true; R.fail = 0; setSync("ok");
+      saveLocal();
+      if (changed) rerenderSoft();
+      flushRemote();
+    }, function () { R.pulling = false; });
+  }
+  function flushRemote() {
+    if (!R.ready || R.busy || R.off) return;
+    var keys = Object.keys(R.dirty); if (!keys.length) return;
+    var key = keys[0], body, ref;
+    if (key === "prefs") body = { v: 1, level: S.level, u: S.pu };
+    else {
+      var days = {}, pre = key.slice(1);
+      Object.keys(S.log).forEach(function (k) { if (k.slice(0, 7) === pre) days[k] = packDay(S.log[k]); });
+      body = { v: 2, days: days };
+    }
+    try { ref = R.db.doc("data/users/" + R.uid + "/" + key); } catch (e) { R.off = true; setSync(""); return; }
+    R.busy = true; delete R.dirty[key];
+    ref.set(body).then(function () { R.busy = false; R.fail = 0; if (R.state !== "ok") setSync("ok"); flushRemote(); }, function (err) {
+      R.busy = false; R.dirty[key] = 1;
+      var code = err && err.code;
+      if (HARD.indexOf(code) >= 0) { R.off = true; setSync(code === "quota_exceeded" ? "full" : ""); return; }
+      R.fail++;
+      if (R.fail === 1 && code !== "resource_exhausted") setTimeout(flushRemote, 1500 + Math.random() * 2000);
+      else setSync("retry");
+    });
+  }
+
+  /* ───────────── streaks ───────────── */
+  function statusOf(k) { var l = S.log[k]; return (l && l.s) || ""; }
+  function streaks() {
+    var keys = Object.keys(S.log).filter(function (k) { return statusOf(k); }).sort();
+    var best = 0, run = 0, prev = null, rests = [], total = 0, lastEnd = null;
+    keys.forEach(function (k) {
+      var st = statusOf(k), d = parseISO(k);
+      if (!prev || dayDiff(prev, d) !== 1) { run = 0; rests = []; }
+      if (st === "r") {
+        rests = rests.filter(function (x) { return dayDiff(x, d) < 7; });
+        if (rests.length >= 2) { run = 0; rests = []; }
+        rests.push(d);
+      } else { run++; total++; }
+      if (run > best) best = run;
+      prev = d; lastEnd = d;
+    });
+    var cur = 0;
+    if (lastEnd && dayDiff(lastEnd, parseISO(todayISO)) <= 1) cur = run;
+    return { cur: cur, best: best, total: total };
+  }
+  function weekCount(k) {
+    var ws = weekStart(parseISO(k)), n = 0;
+    for (var i = 0; i < 7; i++) if (statusOf(iso(addDays(ws, i))) === "w") n++;
+    return n;
+  }
+
+  /* ───────────── plan helpers ───────────── */
+  function resolveEx(entry) {
+    var id = Array.isArray(entry) ? entry[0] : entry, o = Array.isArray(entry) ? entry[1] : null, out = { id: id }, k;
+    for (k in G.X[id]) out[k] = G.X[id][k];
+    if (o) for (k in o) out[k] = o[k];
+    return out;
+  }
+  function exList(d) { return d.ex.map(resolveEx); }
+  function setsOf(e) { return e.lv[S.level][0]; }
+  function fmtW(w) { return /[a-z]/i.test(w) ? w : w + " kg"; }
+  var WARM_IDS = [];
+  G.WARM.forEach(function (b) { b.moves.forEach(function (m) { WARM_IDS.push(m.id); }); });
+  function coolKeys(d) {
+    var out = [];
+    d.stretch.forEach(function (g) { G.STRETCH[g].moves.forEach(function (m) { out.push(g + ":" + m.id); }); });
+    return out;
+  }
+  function estMin(ex) {
+    var s = 0;
+    ex.forEach(function (e) {
+      var n = e.lv[S.level], r = parseInt(String(n[1]).split("–").pop(), 10) || 10;
+      s += n[0] * (r * (e.t[0] + e.t[1] + e.t[2]) + e.r);
+    });
+    return Math.round((s / 60 + 18) / 5) * 5;
+  }
+  function progress(k) {
+    var l = S.log[k] || {}, d = dayOf(k), ex = exList(d), sT = 0, sD = 0;
+    var wD = WARM_IDS.filter(function (id) { return l.w && l.w[id]; }).length;
+    ex.forEach(function (e) {
+      var n = setsOf(e), rows = (l.x && l.x[e.id] && l.x[e.id].s) || [];
+      sT += n;
+      for (var i = 0; i < n; i++) if (rows[i] && rows[i][2]) sD++;
+    });
+    var ck = coolKeys(d), cD = ck.filter(function (key) { return l.c && l.c[key]; }).length;
+    return { wD: wD, wT: WARM_IDS.length, sD: sD, sT: sT, cD: cD, cT: ck.length };
+  }
+
+  /* ───────────── render: shell pieces ───────────── */
+  function setAccent() { document.documentElement.setAttribute("data-day", dayOf(sel).id); }
+
+  function renderNav() {
+    var st = streaks();
+    var b = $("#navStreak"); if (b) { $("b", b).textContent = st.cur; b.classList.toggle("on", st.cur > 0); b.setAttribute("aria-label", st.cur + " day streak"); }
+  }
+
+  function renderSelector() {
+    var ws = weekStart(parseISO(sel)), html = "";
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(ws, i), k = iso(d), def = byDow[d.getDay()], st = statusOf(k);
+      html += '<button class="dpill dc' + (k === sel ? " on" : "") + (k === todayISO ? " today" : "") + (st ? " s-" + st : "") + '" role="tab" aria-selected="' + (k === sel) + '" data-act="sel" data-date="' + k + '" data-day="' + def.id + '" aria-label="' + DOWN[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + ", " + esc(def.title) + (st === "w" ? ", workout done" : st === "r" ? ", rest day" : "") + '">' +
+        '<span class="dw">' + def.short + '</span><span class="dn">' + d.getDate() + '</span><span class="dt">' + (st === "w" ? I.check : st === "r" ? "–" : "") + "</span></button>";
+    }
+    $("#days").innerHTML = html;
+    $("#todayBtn").hidden = sel === todayISO;
+    syncHeader();
+  }
+
+  var RING = [[48, "var(--warm)"], [37, "var(--accent)"], [26, "var(--cool)"]];
+  function ringsSVG() {
+    var s = '<svg class="rings" viewBox="0 0 112 112" role="img" aria-label="Today\'s progress rings">';
+    RING.forEach(function (r, i) {
+      var c = (2 * Math.PI * r[0]).toFixed(2);
+      s += '<circle class="rg-t" cx="56" cy="56" r="' + r[0] + '" stroke="' + r[1] + '"/><circle class="rg-p" id="rg' + i + '" cx="56" cy="56" r="' + r[0] + '" stroke="' + r[1] + '" stroke-dasharray="' + c + '" stroke-dashoffset="' + c + '" transform="rotate(-90 56 56)"/>';
+    });
+    return s + "</svg>";
+  }
+  function setRing(i, p) {
+    var e = $("#rg" + i); if (!e) return;
+    var c = 2 * Math.PI * RING[i][0];
+    e.style.strokeDashoffset = (c * (1 - Math.max(0, Math.min(1, p)))).toFixed(2);
+  }
+
+  function renderHero() {
+    var d = dayOf(sel), dt = parseISO(sel), ex = exList(d), sets = ex.reduce(function (a, e) { return a + setsOf(e); }, 0);
+    var isToday = sel === todayISO, future = sel > todayISO;
+    $("#hero").innerHTML =
+      '<div class="hero-text">' +
+      '<p class="eyebrow">' + DOWN[dt.getDay()] + " · " + MONTHS[dt.getMonth()].slice(0, 3) + " " + dt.getDate() + (isToday ? ' <span class="badge">Today</span>' : future ? ' <span class="badge soft">Upcoming</span>' : "") + "</p>" +
+      '<h1 class="' + (d.word.length > 13 ? "long" : "") + '"><span class="grad">' + esc(d.word) + ".</span></h1>" +
+      '<p class="lead">' + esc(d.muscles) + "</p>" +
+      '<p class="meta"><span>' + ex.length + " exercises</span><span>" + sets + " sets</span><span>≈ " + estMin(ex) + " min</span></p>" +
+      '<div class="cta"><a class="btn primary" href="#warmup" data-scroll="warmup">Start workout</a>' +
+      '<button class="btn ghost" id="restBtn" data-act="rest"' + (future ? " disabled" : "") + "></button></div>" +
+      '<p class="status" id="status" aria-live="polite"></p></div>' +
+      '<div class="hero-card"><a class="hero-demo" href="#ex-' + ex[0].id + '" data-scroll="ex-' + ex[0].id + '" style="--ar:' + (ex[0].ph !== 0 ? ex[0].ar : 1.6) + '" aria-label="Up first: ' + esc(ex[0].n) + '">' + playerHTML(ex[0], false) + host3d(ex[0], true) +
+      '<span class="hd-cap"><small>Up first</small><b>' + esc(ex[0].n) + '</b><em>Tempo ' + ex[0].t.join("-") + "</em></span></a>" +
+      '<div class="hero-prog"><div class="rings-wrap">' + ringsSVG() + '<div class="rings-c"><b id="ringPct">0%</b></div></div>' +
+      '<ul class="legend"><li><i style="background:var(--warm)"></i><span>Warm-up</span><b id="lgW"></b></li><li><i style="background:var(--accent)"></i><span>Sets</span><b id="lgS"></b></li><li><i style="background:var(--cool)"></i><span>Cool-down</span><b id="lgC"></b></li></ul></div></div>';
+  }
+
+  function refreshAll() {
+    var p = progress(sel), l = S.log[sel] || {}, st = l.s || "", future = sel > todayISO;
+    setRing(0, p.wD / p.wT); setRing(1, p.sT ? p.sD / p.sT : 0); setRing(2, p.cT ? p.cD / p.cT : 0);
+    var tot = (p.wD / p.wT + (p.sT ? p.sD / p.sT : 0) + (p.cT ? p.cD / p.cT : 0)) / 3;
+    var t;
+    if ((t = $("#ringPct"))) t.textContent = Math.round(tot * 100) + "%";
+    if ((t = $("#lgW"))) t.textContent = p.wD + "/" + p.wT;
+    if ((t = $("#lgS"))) t.textContent = p.sD + "/" + p.sT;
+    if ((t = $("#lgC"))) t.textContent = p.cD + "/" + p.cT;
+    var rb = $("#restBtn"); if (rb) rb.textContent = st === "r" ? "Undo rest day" : "Mark rest day";
+    var stEl = $("#status");
+    if (stEl) {
+      stEl.className = "status" + (st ? " on s-" + st : "");
+      stEl.innerHTML = st === "w" ? I.check + " Workout complete" : st === "r" ? "Rest day logged. Your streak stays alive." : future ? "Preview only for now. You can mark it done on the day." : "";
+    }
+    /* section-local counters */
+    if ((t = $("#warmCount"))) t.textContent = p.wD + " of " + p.wT + " done";
+    if ((t = $("#coolCount"))) t.textContent = p.cD + " of " + p.cT + " done";
+    if ((t = $("#setCount"))) t.textContent = p.sD + " of " + p.sT + " sets";
+    var fin = $("#finishBtn");
+    if (fin) {
+      fin.textContent = st === "w" ? "Workout complete · Undo" : "Finish workout";
+      fin.classList.toggle("done", st === "w"); fin.disabled = future;
+      var fp = $("#finishP"); if (fp) fp.textContent = future ? "Available on the day." : st === "w" ? "Nice work. Streak updated." : p.sD + " of " + p.sT + " sets logged. Tap when you’re done. A shorter session still counts.";
+    }
+    /* auto habits */
+    var h = (dayLog(sel, false) || {}).h || {}, auto = { warm: p.wD === p.wT, sets: p.sT > 0 && p.sD === p.sT, cool: p.cT > 0 && p.cD === p.cT, stretch: p.cT > 0 && p.cD === p.cT };
+    var ch = false;
+    Object.keys(auto).forEach(function (id) { if (auto[id] && h[id] === undefined && !future) { dayLog(sel, true).h[id] = 1; ch = true; } });
+    if (ch) { touch(sel); renderHabits(); }
+    renderNav();
+  }
+
+  /* ───────────── streak section ───────────── */
+  function renderStreak() {
+    var st = streaks(), ws = weekStart(parseISO(sel));
+    var wk = "";
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(ws, i), k = iso(d), s = statusOf(k);
+      wk += '<button class="wd dc ' + (s ? "s-" + s : "") + (k === todayISO ? " today" : "") + (k === sel ? " on" : "") + '" data-act="sel" data-date="' + k + '" data-day="' + byDow[d.getDay()].id + '" aria-label="' + DOWN[d.getDay()] + " " + d.getDate() + '"><span>' + DOWN[d.getDay()].charAt(0) + "</span><i>" + (s === "w" ? I.check : s === "r" ? "–" : d.getDate()) + "</i></button>";
+    }
+    var cm = calMonth || (calMonth = new Date(parseISO(sel).getFullYear(), parseISO(sel).getMonth(), 1));
+    var first = (cm.getDay() + 6) % 7, dim = new Date(cm.getFullYear(), cm.getMonth() + 1, 0).getDate(), cells = "";
+    for (var b = 0; b < first; b++) cells += "<span></span>";
+    for (var n = 1; n <= dim; n++) {
+      var dd = new Date(cm.getFullYear(), cm.getMonth(), n), kk = iso(dd), ss = statusOf(kk);
+      cells += '<button class="cd dc ' + (ss ? "s-" + ss : "") + (kk === todayISO ? " today" : "") + (kk === sel ? " on" : "") + (kk > todayISO ? " fut" : "") + '" data-act="sel" data-date="' + kk + '" data-day="' + byDow[dd.getDay()].id + '" aria-label="' + DOWN[dd.getDay()] + " " + n + " " + MONTHS[cm.getMonth()] + (ss === "w" ? ", workout done" : ss === "r" ? ", rest day" : "") + '">' + n + "</button>";
+    }
+    var wc = weekCount(sel);
+    $("#streak").innerHTML =
+      '<div class="bento">' +
+      '<article class="tile t-main"><div class="flame' + (st.cur ? " lit" : "") + '">' + I.flame + "</div>" +
+      '<p class="big" id="bigStreak">' + st.cur + '</p><p class="cap">day streak</p>' +
+      '<div class="wk">' + wk + "</div>" +
+      '<p class="rule">Log a workout each day. Up to two rest days a week keep your streak alive.</p></article>' +
+      '<article class="tile t-cal"><div class="cal-h"><button class="ic" data-act="month" data-d="-1" aria-label="Previous month">' + I.left + "</button><h3>" + MONTHS[cm.getMonth()] + " " + cm.getFullYear() + '</h3><button class="ic" data-act="month" data-d="1" aria-label="Next month">' + I.right + "</button></div>" +
+      '<div class="cal-w"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="cal-g">' + cells + "</div></article>" +
+      '<article class="tile t-stat"><p class="k">Longest streak</p><p class="v">' + st.best + '<small>days</small></p></article>' +
+      '<article class="tile t-stat"><p class="k">Workouts logged</p><p class="v">' + st.total + "<small>total</small></p></article>" +
+      '<article class="tile t-stat"><p class="k">This week</p><p class="v">' + wc + '<small>/ 6 workouts</small></p></article></div>';
+    renderNav();
+  }
+
+  /* ───────────── warm-up ───────────── */
+  function figCard(m, key, flip) {
+    return '<div class="mv-fig" data-pose="' + m.id + '"' + (flip ? ' data-flip="1"' : "") + ' data-label="' + esc(m.n) + '"></div>';
+  }
+  function renderWarm() {
+    var d = dayOf(sel), l = S.log[sel] || {}, w = l.w || {}, html = "";
+    G.WARM.forEach(function (b) {
+      html += '<section class="blk"><header class="blk-h"><h3>' + esc(b.title) + (b.id === d.prio ? '<span class="prio">Prioritise today</span>' : "") + "</h3><p>" + esc(b.sub) + '</p><span class="blk-t">' + esc(b.time) + "</span></header><div class=\"mvs\">";
+      b.moves.forEach(function (m) {
+        var done = !!w[m.id];
+        if (m.id === "treadmill") {
+          html += '<article class="mv wide' + (done ? " done" : "") + '" data-mv="' + m.id + '"><button class="mv-img" data-act="lightbox" data-src="img/treadmill.jpg" data-alt="Good form for incline treadmill walking" aria-label="Open the incline treadmill form guide"><img src="img/treadmill.jpg" alt="" loading="lazy"><span>Form guide</span></button>' +
+            '<div class="mv-b"><h4>' + esc(m.n) + '</h4><p class="mv-d">' + esc(m.d) + '</p><p class="mv-c">' + esc(m.cue) + '</p><p class="mv-c dim">Tap the picture for the full incline-walking form guide.</p></div>' +
+            '<button class="tick" data-act="warm" data-id="' + m.id + '" aria-pressed="' + done + '" aria-label="Mark ' + esc(m.n) + ' done">' + I.check + "</button></article>";
+        } else {
+          html += '<article class="mv' + (done ? " done" : "") + '" data-mv="' + m.id + '">' + figCard(m) +
+            '<div class="mv-b"><h4>' + esc(m.n) + '</h4><p class="mv-d">' + esc(m.d) + '</p><p class="mv-c">' + esc(m.cue) + "</p></div>" +
+            '<button class="tick" data-act="warm" data-id="' + m.id + '" aria-pressed="' + done + '" aria-label="Mark ' + esc(m.n) + ' done">' + I.check + "</button></article>";
+        }
+      });
+      html += "</div></section>";
+    });
+    $("#warmBody").innerHTML = html;
+  }
+
+  /* ───────────── workout ───────────── */
+  function lvlHTML(e) {
+    return '<div class="lvl" role="group" aria-label="Training level">' + e.lv.map(function (n, i) {
+      return '<button class="lv' + (i === S.level ? " on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '"><small>' + G.LEVELS[i] + "</small><b>" + n[0] + " × " + esc(n[1]) + "</b><span>" + esc(fmtW(n[2])) + "</span></button>";
+    }).join("") + "</div>";
+  }
+  function logHTML(e) {
+    var l = S.log[sel] || {}, lx = (l.x && l.x[e.id]) || {}, rows = lx.s || [], n = setsOf(e), kg = e.lv[S.level][2], reps = e.lv[S.level][1];
+    var wph = /^\+?\d/.test(kg) ? kg.replace(/^\+/, "") : "—", html = "";
+    for (var i = 0; i < n; i++) {
+      var r = rows[i] || ["", "", 0];
+      html += '<div class="lr' + (r[2] ? " done" : "") + '" data-i="' + i + '"><span class="lr-n">' + (i + 1) + "</span>" +
+        '<label><input id="w-' + e.id + '-' + i + '" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="' + esc(wph) + '" value="' + esc(r[0]) + '" data-f="0" aria-label="Weight in kg, set ' + (i + 1) + '"><small>kg</small></label>' +
+        '<label><input id="r-' + e.id + '-' + i + '" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="' + esc(reps) + '" value="' + esc(r[1]) + '" data-f="1" aria-label="Reps, set ' + (i + 1) + '"><small>reps</small></label>' +
+        '<button class="tick" data-act="set" data-i="' + i + '" aria-pressed="' + !!r[2] + '" aria-label="Mark set ' + (i + 1) + ' done">' + I.check + "</button></div>";
+    }
+    var rpe = '<option value="">–</option>'; for (var q = 1; q <= 10; q++) rpe += '<option value="' + q + '"' + (String(lx.rpe) === String(q) ? " selected" : "") + ">" + q + "</option>";
+    return '<div class="log"><div class="log-h"><h5>Log your sets</h5><span>Rest ' + esc(e.rl || e.r + " s") + ' between sets</span></div><p class="log-swap" hidden></p><div class="log-rows">' + html + "</div>" +
+      '<div class="log-f"><label class="rpe">RPE<select id="rpe-' + e.id + '" data-f="rpe" aria-label="Rate of perceived exertion">' + rpe + '</select></label><input class="note-in" id="note-' + e.id + '" data-f="note" maxlength="160" placeholder="Notes for next time" value="' + esc(lx.note || "") + '" aria-label="Notes"></div></div>';
+  }
+  function tlHTML(t) {
+    var h0 = 0.5, a = t[0], b = t[1], c = t[2];
+    return '<div class="tl" aria-hidden="true"><div class="tl-bar"><i class="p" style="flex:' + h0 + '"></i><i class="m" style="flex:' + a + '"><em>Move ' + a + ' s</em></i><i class="h" style="flex:' + b + '"><em>Hold ' + b + ' s</em></i><i class="m" style="flex:' + c + '"><em>Return ' + c + ' s</em></i><b class="ph"></b></div></div>';
+  }
+  function playerHTML(e, lazy) {
+    var photo = e.ph !== 0, img = "img/" + e.img;
+    return '<div class="media" data-t="[' + e.t.join(",") + ']"' + (photo ? "" : ' data-fig="' + e.fig + '"') + '><div class="player' + (photo ? "" : " diagram") + '">' +
+      (photo ? '<img class="p-s" src="' + img + '-s.jpg" alt="' + esc(e.n) + ' – start position"' + (lazy ? ' loading="lazy"' : "") + '><img class="p-e" src="' + img + '-e.jpg" alt="' + esc(e.n) + ' – end position"' + (lazy ? ' loading="lazy"' : "") + ">" : '<div class="p-fig"></div>') +
+      '<div class="p-chip" aria-hidden="true"><span class="cs">START</span><span class="ce">END</span></div><div class="p-live" aria-hidden="true"><i></i>Auto-playing</div></div>' + tlHTML(e.t) + "</div>";
+  }
+  function altHTML(e) {
+    if (!e.alt || !e.alt.length) return "";
+    return '<section class="alts" aria-label="Alternatives to ' + esc(e.n) + '"><div class="alts-h"><h4>Alternatives</h4>' +
+      '<p>Station taken, or the movement doesn’t feel right? Swap in one of these and keep the same sets, reps and tempo. Start light and leave 1–2 reps in reserve.</p></div><div class="alt-g">' +
+      e.alt.map(function (a, i) {
+        var q = "https://www.youtube.com/results?search_query=" + encodeURIComponent(a[1] + " proper form");
+        return '<article class="alt"><div class="alt-top"><span class="alt-ic">' + (KIND[a[0]] || I.dumbbell) + '</span><div><h5>' + esc(a[1]) + "</h5><small>" + esc(a[2]) + "</small></div></div><p>" + esc(a[3]) + "</p>" +
+          '<div class="alt-m" hidden></div><div class="alt-a">' + (G3 && G3.has(e.id + "~" + i) ? '<button class="alt-3d" data-act="alt3d" data-i="' + i + '" aria-expanded="false">3D view</button>' : "") + '<button class="alt-use" data-act="alt" data-i="' + i + '" aria-pressed="false">Swap in</button>' +
+          '<a class="alt-yt" href="' + q + '" target="_blank" rel="noopener noreferrer" aria-label="Watch ' + esc(a[1]) + ' form tutorials on YouTube, opens in a new tab">Watch form ' + I.ext + "</a></div></article>";
+      }).join("") + "</div></section>";
+  }
+  /* reflect the chosen swap (saved per day as x[id].a = 1…3, 0 = the planned exercise) */
+  function syncAlt(exEl) {
+    var id = exEl.getAttribute("data-ex"), l = S.log[sel] || {}, cur = ((l.x && l.x[id]) || {}).a | 0;
+    var e = exList(dayOf(sel)).filter(function (x) { return x.id === id; })[0];
+    if (!e) return;
+    if (!e.alt || !e.alt[cur - 1]) cur = 0;
+    $$(".alt", exEl).forEach(function (c, i) {
+      var on = cur === i + 1, b = $(".alt-use", c);
+      c.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "Swapped in" : "Swap in";
+    });
+    var note = $(".log-swap", exEl);
+    if (note) { note.hidden = !cur; note.innerHTML = cur ? "Logging <b>" + esc(e.alt[cur - 1][1]) + "</b> in place of " + esc(e.n) + "." : ""; }
+    var kg = e.lv[S.level][2], wph = !cur && /^\+?\d/.test(kg) ? kg.replace(/^\+/, "") : "—";
+    $$('.lr input[data-f="0"]', exEl).forEach(function (inp) { inp.placeholder = wph; });
+  }
+  /* real-time 3D demo (when one exists for the exercise): mounted later, photos stay as the fallback and as a tab */
+  function host3d(e, mini) {
+    if (!G3 || !G3.has(e.id)) return "";
+    return (mini ? "" : '<div class="seg vt" role="group" aria-label="Demo type"><button type="button" data-act="view" data-v="3d" aria-pressed="false">3D</button><button type="button" data-act="view" data-v="photo" aria-pressed="true">Photos</button></div>') +
+      '<div class="g3-host" data-move="' + e.id + '" data-t="[' + e.t.join(",") + ']" data-label="' + esc(e.n) + ' in 3D"' + (mini ? ' data-mini="1"' : "") + "></div>";
+  }
+  var view3d = "3d";
+  try { if (localStorage.getItem("gym7.view") === "photo") view3d = "photo"; } catch (e) { /* default */ }
+  function setView(box, v) {
+    box.setAttribute("data-view", v);
+    $$(".vt button", box).forEach(function (b) { var on = b.getAttribute("data-v") === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  }
+  /* one short note per visit on whether the 3D view runs on this device and how fast, kept in the reader's own private data */
+  var diagDone = false, diagTries = 0;
+  function diag3d(extra) {
+    if (diagDone) return;
+    if (!R.db || !R.uid || R.off) { if (++diagTries < 8) setTimeout(function () { diag3d(extra); }, 4000); return; }
+    diagDone = true;
+    var d = extra || (G3 && G3.stats ? G3.stats() : { ok: 0 });
+    d.v = 1; d.u = Date.now(); d.w = window.innerWidth; d.h = window.innerHeight; d.dpr = window.devicePixelRatio || 1;
+    try { d.touch = window.matchMedia("(pointer: coarse)").matches ? 1 : 0; } catch (e) { d.touch = -1; }
+    try { R.db.doc("data/users/" + R.uid + "/diag3d").set(d).then(null, function () { /* optional */ }); } catch (e) { /* optional */ }
+  }
+  function mount3d(root) {
+    if (!G3) return;
+    G3.prune();
+    $$(".g3-host:not([data-m])", root).forEach(function (h) {
+      h.setAttribute("data-m", "1");
+      var box = h.closest(".ex-m") || h.closest(".hero-demo"), cs = getComputedStyle(h), bg = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
+      G3.mount(h, h.getAttribute("data-move"), { tempo: JSON.parse(h.getAttribute("data-t")), label: h.getAttribute("data-label"), mini: h.hasAttribute("data-mini"),
+        accent: (cs.getPropertyValue("--accent") || "#0071e3").trim(), dark: bg[0] + bg[1] + bg[2] < 200 }).then(function () {
+        if (!box) return;
+        setTimeout(function () { diag3d(null); }, 9000);
+        box.setAttribute("data-3d", "1");
+        if (box.classList.contains("ex-m")) setView(box, view3d);
+      }, function (err) { diag3d({ ok: 0, err: String(err && err.message || err).slice(0, 120) }); h.remove(); if (box) { var t = $(".vt", box); if (t) t.remove(); } });
+    });
+  }
+  function exHTML(e, i) {
+    var photo = e.ph !== 0, img = "img/" + e.img, yt = "https://www.youtube.com/results?search_query=" + encodeURIComponent(e.yt);
+    var player = playerHTML(e, i > 0);
+    return '<article class="ex" id="ex-' + e.id + '" data-ex="' + e.id + '">' +
+      '<header class="ex-h"><span class="ex-n">' + pad(i + 1) + '</span><div class="ex-t"><h3>' + esc(e.n) + '</h3><p>' + esc(e.eq) + '</p></div><div class="ex-c"><span>Tempo <b>' + e.t.join("-") + '</b></span><span>Rest <b>' + esc(e.rl || e.r + " s") + "</b></span></div></header>" +
+      '<div class="ex-g"><div class="ex-m" data-view="photo" style="--ar:' + (photo ? e.ar : 1.6) + '">' + host3d(e, false) + player +
+      (e.note ? '<p class="note"><b>Photo note</b> ' + esc(e.note) + "</p>" : "") +
+      '<a class="yt" href="' + yt + '" target="_blank" rel="noopener noreferrer"><span class="yt-poster" style="background-image:url(\'' + (photo ? img + "-s.jpg" : img + "-m.jpg") + '\')"></span><span class="yt-play">' + I.play + '</span><span class="yt-t"><b>Watch form tutorials</b><small>YouTube · opens in a new tab</small></span><span class="yt-x">' + I.ext + "</span></a></div>" +
+      '<div class="ex-i">' + lvlHTML(e) +
+      '<div class="mus"><img class="mus-img" src="' + img + '-m.jpg" alt="Muscle map for ' + esc(e.n) + '" loading="lazy"><div class="mus-l"><h5>Primary</h5><p class="tags">' + e.p1.map(function (x) { return '<span class="tg p1">' + esc(x) + "</span>"; }).join("") + '</p><h5>Secondary</h5><p class="tags">' + e.p2.map(function (x) { return '<span class="tg p2">' + esc(x) + "</span>"; }).join("") + '</p><h5>Grip &amp; stance</h5><p class="grip">' + esc(e.grip) + "</p></div></div>" +
+      '<ol class="steps">' + e.st.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div></div>" +
+      '<div class="dd"><div class="do"><h5>' + I.check + ' Correct form</h5><ul>' + e.ok.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ul></div><div class="dont"><h5>' + I.x + ' Common mistakes</h5><ul>' + e.no.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></div></div>" +
+      altHTML(e) + logHTML(e) + "</article>";
+  }
+  function renderWorkout() {
+    var d = dayOf(sel), ex = exList(d);
+    $("#workTitle").textContent = d.title + ".";
+    $("#workEye").textContent = d.name + " · " + ex.length + " exercises · " + ex.reduce(function (a, e) { return a + setsOf(e); }, 0) + " sets";
+    var seg = '<div class="seg" role="group" aria-label="Training level">' + G.LEVELS.map(function (n, i) { return '<button class="' + (i === S.level ? "on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '">' + n + "</button>"; }).join("") + "</div>";
+    $("#workBody").innerHTML = '<div class="work-bar">' + seg + '<span class="count" id="setCount"></span></div>' + ex.map(exHTML).join("") +
+      '<div class="finish"><div><h3>Done for today?</h3><p id="finishP"></p></div><button class="btn primary" id="finishBtn" data-act="finish"></button></div>';
+    $$(".ex", $("#workBody")).forEach(syncAlt);
+  }
+
+  /* ───────────── cool-down ───────────── */
+  function stretchCard(g, m) {
+    var key = g + ":" + m.id, l = S.log[sel] || {}, done = !!(l.c && l.c[key]);
+    var lab = m.hold ? "Hold " + m.hold + " s" + (m.sides > 1 ? " · each side" : "") : "×" + m.reps + " slow reps";
+    return '<article class="mv st' + (done ? " done" : "") + '" data-mv="' + key + '">' + figCard(m, key, m.flip) +
+      '<div class="mv-b"><h4>' + esc(m.n) + '</h4><p class="mv-d">' + esc(m.d) + '</p><p class="mv-c">' + esc(m.cue) + "</p>" +
+      (m.hold ? '<button class="hold" data-act="hold" data-key="' + key + '" data-sec="' + m.hold + '" data-sides="' + (m.sides || 1) + '" data-idle="' + esc(lab) + '">' + I.timer + "<span>" + esc(lab) + "</span></button>" : '<p class="reps">' + esc(lab) + "</p>") + "</div>" +
+      '<button class="tick" data-act="cool" data-key="' + key + '" aria-pressed="' + done + '" aria-label="Mark ' + esc(m.n) + ' done">' + I.check + "</button></article>";
+  }
+  function renderCool() {
+    var d = dayOf(sel), html = "";
+    d.stretch.forEach(function (g) {
+      html += '<section class="blk"><header class="blk-h"><h3>' + esc(G.STRETCH[g].n) + '</h3><span class="blk-t">Hold 30 s · breathe · never bounce</span></header><div class="mvs">' + G.STRETCH[g].moves.map(function (m) { return stretchCard(g, m); }).join("") + "</div></section>";
+    });
+    var others = G.STRETCH_ORDER.filter(function (g) { return d.stretch.indexOf(g) < 0; });
+    html += '<details class="more"><summary><span>Other muscle groups</span><i>' + I.plus + '</i></summary><div class="more-b">' + others.map(function (g) {
+      return '<section class="blk"><header class="blk-h"><h3>' + esc(G.STRETCH[g].n) + '</h3></header><div class="mvs">' + G.STRETCH[g].moves.map(function (m) { return stretchCard(g, m); }).join("") + "</div></section>";
+    }).join("") + "</div></details>";
+    html += '<section class="routine"><h3>Cool-down routine <small>5–10 min</small></h3><ul>' + G.HANDBOOK.cool.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></section>";
+    $("#coolBody").innerHTML = html;
+  }
+
+  /* ───────────── tips & habits ───────────── */
+  function renderHabits() {
+    var h = (S.log[sel] && S.log[sel].h) || {};
+    var el = $("#habits"); if (!el) return;
+    el.innerHTML = G.HABITS.map(function (x) {
+      return '<button class="hb' + (h[x.id] ? " on" : "") + '" data-act="habit" data-id="' + x.id + '" aria-pressed="' + !!h[x.id] + '"><i>' + I.check + "</i><span><b>" + esc(x.n) + "</b><small>" + esc(x.d) + "</small></span></button>";
+    }).join("");
+  }
+  function renderTips() {
+    var d = dayOf(sel);
+    $("#tipsEye").textContent = d.name + " coaching";
+    $("#tipsBody").innerHTML = '<div class="tips">' + d.tips.map(function (t) { return '<article class="tip"><p class="k">' + esc(t[0]) + "</p><p>" + esc(t[1]) + "</p></article>"; }).join("") + "</div>";
+    renderHabits();
+  }
+
+  /* ───────────── handbook ───────────── */
+  function renderHandbook() {
+    var H = G.HANDBOOK, o = H.overload;
+    $("#handBody").innerHTML =
+      '<div class="hb-grid">' +
+      '<details class="hd" open><summary><span>Progressive overload</span><i>' + I.plus + '</i></summary><div class="hd-b"><p class="rule-t">' + esc(o.rule) + '</p><div class="rir">' + o.rir.map(function (r) { return "<div><b>" + r[0] + "</b><span>" + esc(r[1]) + "</span></div>"; }).join("") + '</div><p class="mini">Reps in reserve (RIR). Beginners stay at 2–3; intermediates and advanced lifters go to 0–1 on isolation work and 1–2 on compounds.</p>' +
+      '<div class="weeks">' + o.weeks.map(function (w, i) { return '<div class="wk' + i + '"><small>' + w[0] + "</small><b>" + w[1] + "</b></div>"; }).join("") + '</div><p class="mini">Example: ' + esc(o.example) + "</p></div></details>" +
+      '<details class="hd"><summary><span>Warm-up sets</span><i>' + I.plus + '</i></summary><div class="hd-b"><div class="rir sets">' + o.warmsets.map(function (r) { return "<div><b>" + r[0] + "</b><span>" + r[1] + "</span></div>"; }).join("") + '</div><p class="mini">Percent of your working weight. Rest 60–90 s between warm-up sets.</p><p class="rule-t">' + esc(o.deload) + "</p></div></details>" +
+      '<details class="hd"><summary><span>Good form checklist</span><i>' + I.plus + '</i></summary><div class="hd-b"><ul class="chk">' + H.form.map(function (s) { return "<li>" + I.check + esc(s) + "</li>"; }).join("") + "</ul></div></details>" +
+      '<details class="hd"><summary><span>Recovery &amp; nutrition</span><i>' + I.plus + '</i></summary><div class="hd-b"><dl class="rec">' + H.recovery.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("") + "</dl></div></details>" +
+      '<details class="hd"><summary><span>Incline treadmill walking</span><i>' + I.plus + '</i></summary><div class="hd-b"><div class="rir tm">' + H.treadmill.settings.map(function (r) { return "<div><b>" + r[1] + "</b><span>" + r[0] + "</span></div>"; }).join("") +
+      '</div><div class="two"><div><h5>Do</h5><ul class="chk">' + H.treadmill.cues.map(function (s) { return "<li>" + I.check + esc(s) + "</li>"; }).join("") + '</ul></div><div><h5>Avoid</h5><ul class="chk bad">' + H.treadmill.mistakes.map(function (s) { return "<li>" + I.x + esc(s) + "</li>"; }).join("") + '</ul></div></div><button class="btn ghost" data-act="lightbox" data-src="img/treadmill.jpg" data-alt="Good form for incline treadmill walking">Open the form guide</button></div></details></div>';
+  }
+
+  /* ───────────── media: auto-playing photo loops & animated figures ───────────── */
+  var motion = true, pio = null, PL = [];
+  function mountMedia(root) {
+    P.prune();
+    PL = PL.filter(function (pl) { if (pl.el.isConnected) return true; pl.an.forEach(function (x) { x.cancel(); }); return false; });
+    if (!pio && "IntersectionObserver" in window) {
+      pio = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          var pl = e.target.__pl; if (!pl) return;
+          pl.vis = e.isIntersecting; applyPlay(pl);
+        });
+      }, { rootMargin: "80px", threshold: 0.12 });
+    }
+    mount3d(root);
+    $$(".mv-fig[data-pose]", root).forEach(function (el) {
+      if (el.__pf || el.querySelector("svg")) return;
+      P.mount(el, el.getAttribute("data-pose"), { flip: el.getAttribute("data-flip") === "1", label: el.getAttribute("data-label") || "" });
+    });
+    $$(".media", root).forEach(function (m) {
+      if (m.__pl) return;
+      var t = JSON.parse(m.getAttribute("data-t")), h0 = 0.5, a = t[0], b = t[1], c = t[2], T = h0 + a + b + c, ms = T * 1000, an = [];
+      var ph = $(".ph", m), pe = $(".p-e", m), cs = $(".cs", m), ce = $(".ce", m);
+      var opt = { duration: ms, iterations: Infinity };
+      var x1 = (h0 + a * 0.5) / T, x2 = (h0 + a + b + c * 0.5) / T, ee = "ease-in-out";
+      an.push(ph.animate([{ left: "0%", offset: 0 }, { left: "100%", offset: 1 }], opt));
+      if (pe) an.push(pe.animate([{ opacity: 0, offset: 0, easing: ee }, { opacity: 0, offset: h0 / T, easing: ee }, { opacity: 1, offset: (h0 + a) / T, easing: ee }, { opacity: 1, offset: (h0 + a + b) / T, easing: ee }, { opacity: 0, offset: 1 }], opt));
+      an.push(cs.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: x1 }, { opacity: 0, offset: x1 + 1e-4 }, { opacity: 0, offset: x2 }, { opacity: 1, offset: x2 + 1e-4 }, { opacity: 1, offset: 1 }], opt));
+      an.push(ce.animate([{ opacity: 0, offset: 0 }, { opacity: 0, offset: x1 }, { opacity: 1, offset: x1 + 1e-4 }, { opacity: 1, offset: x2 }, { opacity: 0, offset: x2 + 1e-4 }, { opacity: 0, offset: 1 }], opt));
+      var pl = { el: m, an: an, vis: false, rest: (h0 + a + b / 2) * 1000 };
+      m.__pl = pl;
+      var fig = m.getAttribute("data-fig");
+      if (fig) {
+        var fh = P.mount($(".p-fig", m), fig, { tempo: t, label: "Animated diagram" });
+        if (fh) fh.clock = function () { return (an[0].currentTime || 0) / 1000; };
+      }
+      an.forEach(function (x) { x.pause(); });
+      applyPlay(pl);
+      PL.push(pl);
+      if (pio) pio.observe(m); else { pl.vis = true; applyPlay(pl); }
+    });
+  }
+  function applyPlay(pl) {
+    var run = motion && pl.vis;
+    pl.an.forEach(function (x) {
+      if (run) { if (x.playState !== "running") x.play(); }
+      else { if (x.playState === "running") x.pause(); if (!motion) x.currentTime = pl.rest; }
+    });
+  }
+  function setMotion(on) {
+    motion = on; P.setPaused(!on); if (G3) G3.setPaused(!on); document.documentElement.classList.toggle("paused", !on);
+    PL.forEach(applyPlay);
+    var b = $("#motionBtn");
+    if (b) { b.setAttribute("aria-pressed", String(!on)); b.innerHTML = on ? I.pause : I.play; b.setAttribute("aria-label", on ? "Pause all motion" : "Play all motion"); b.title = on ? "Pause all motion" : "Play all motion"; }
+  }
+
+  /* ───────────── timers: rest pill, stretch holds ───────────── */
+  var REST = { t: null, left: 0, total: 0 };
+  function fmt(s) { return Math.floor(s / 60) + ":" + pad(s % 60); }
+  function startRest(sec) {
+    clearInterval(REST.t); REST.left = REST.total = sec;
+    var el = $("#rest"); el.hidden = false; el.classList.add("show"); drawRest();
+    REST.t = setInterval(function () { REST.left--; if (REST.left <= 0) { stopRest(true); } else drawRest(); }, 1000);
+  }
+  function drawRest() {
+    $("#restT").textContent = fmt(Math.max(0, REST.left));
+    $("#restBar").style.transform = "scaleX(" + (REST.left / REST.total).toFixed(3) + ")";
+  }
+  function stopRest(done) {
+    clearInterval(REST.t); REST.t = null;
+    var el = $("#rest");
+    if (done) { $("#restT").textContent = "Go!"; el.classList.add("go"); setTimeout(function () { el.classList.remove("show", "go"); setTimeout(function () { el.hidden = true; }, 260); }, 1400); }
+    else { el.classList.remove("show", "go"); setTimeout(function () { if (!REST.t) el.hidden = true; }, 260); }
+  }
+  var HOLD = null;
+  function holdLabel(btn, txt, p) { $("span", btn).textContent = txt; btn.style.setProperty("--p", p || 0); }
+  function stopHold(reset) {
+    if (!HOLD) return;
+    clearInterval(HOLD.t); var b = HOLD.btn; b.classList.remove("run");
+    if (reset !== false) holdLabel(b, b.getAttribute("data-idle"), 0);
+    HOLD = null;
+  }
+  function startHold(btn) {
+    if (HOLD && HOLD.btn === btn) { stopHold(); return; }
+    stopHold();
+    var sec = +btn.getAttribute("data-sec"), sides = +btn.getAttribute("data-sides") || 1, side = 1, left = sec;
+    HOLD = { btn: btn, t: null };
+    btn.classList.add("run");
+    function draw() { holdLabel(btn, (sides > 1 ? "Side " + side + " · " : "") + left + " s", 1 - left / sec); }
+    draw();
+    HOLD.t = setInterval(function () {
+      left--;
+      if (left <= 0) {
+        if (side < sides) { side++; left = sec; draw(); toast("Switch sides"); }
+        else { stopHold(); setCool(btn.getAttribute("data-key"), true); }
+      } else draw();
+    }, 1000);
+  }
+
+  /* ───────────── interactions ───────────── */
+  function setCool(key, on) {
+    var l = dayLog(sel, true); if (on) l.c[key] = 1; else delete l.c[key];
+    touch(sel);
+    var card = $('.mv[data-mv="' + key + '"]'); if (card) { card.classList.toggle("done", on); var t = $(".tick", card); if (t) t.setAttribute("aria-pressed", String(on)); }
+    refreshAll();
+  }
+  function toast(msg, sub) {
+    var t = $("#toast"); t.innerHTML = "<b>" + esc(msg) + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : ""); t.hidden = false;
+    requestAnimationFrame(function () { t.classList.add("show"); });
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove("show"); setTimeout(function () { t.hidden = true; }, 300); }, 2800);
+  }
+  function setStatus(k, s) {
+    if (k > todayISO) return;
+    var l = dayLog(k, true); l.s = s; touch(k);
+    refreshAll(); renderStreak(); renderSelector();
+  }
+  function select(k, keepMonth) {
+    if (!validISO(k)) return;
+    commitInput();
+    var before = dayOf(sel).id;
+    sel = k;
+    if (!keepMonth) calMonth = new Date(parseISO(k).getFullYear(), parseISO(k).getMonth(), 1);
+    stopHold(); setAccent();
+    renderAll(true);
+    if (before !== dayOf(sel).id) { var h = $("#hero"); h.classList.remove("swap"); void h.offsetWidth; h.classList.add("swap"); }
+  }
+  /* the sticky header grows when the Today button shows, so measure it */
+  function headerH() { var a = $(".gnav"), b = $(".dsel"); return (a ? a.offsetHeight : 48) + (b ? b.offsetHeight : 86); }
+  function syncHeader() { document.documentElement.style.setProperty("--hdr", headerH() + "px"); }
+  function scrollToId(id) {
+    var el = document.getElementById(id); if (!el) return;
+    var y = el.getBoundingClientRect().top + window.pageYOffset - headerH() - 10;
+    window.scrollTo({ top: y, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  function openLightbox(src, alt) {
+    var lb = $("#lightbox"); $("img", lb).src = src; $("img", lb).alt = alt || ""; lb.hidden = false;
+    requestAnimationFrame(function () { lb.classList.add("show"); $("button", lb).focus(); });
+  }
+  function closeLightbox() {
+    var lb = $("#lightbox"); lb.classList.remove("show"); setTimeout(function () { lb.hidden = true; }, 220);
+  }
+
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest("[data-act],[data-scroll]"); if (!a) return;
+    if (a.hasAttribute("data-scroll")) { ev.preventDefault(); scrollToId(a.getAttribute("data-scroll") === "top" ? "hero" : a.getAttribute("data-scroll")); return; }
+    var act = a.getAttribute("data-act");
+    if (act === "sel") { select(a.getAttribute("data-date"), true); return; }
+    if (act === "week") { select(iso(addDays(parseISO(sel), 7 * +a.getAttribute("data-d")))); return; }
+    if (act === "today") { refreshToday(false); select(todayISO); return; }
+    if (act === "month") { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +a.getAttribute("data-d"), 1); renderStreak(); return; }
+    if (act === "level") { S.level = +a.getAttribute("data-i"); touchPrefs(); saveLocal(); renderHero(); renderWorkout(); mountMedia(document); refreshAll(); return; }
+    if (act === "warm") {
+      var id = a.getAttribute("data-id"), l = dayLog(sel, true), on = !l.w[id];
+      if (on) l.w[id] = 1; else delete l.w[id];
+      touch(sel); a.setAttribute("aria-pressed", String(on)); a.closest(".mv").classList.toggle("done", on); refreshAll(); return;
+    }
+    if (act === "cool") { var key = a.getAttribute("data-key"), cur = !!((S.log[sel] || {}).c || {})[key]; if (HOLD && HOLD.btn.getAttribute("data-key") === key) stopHold(); setCool(key, !cur); return; }
+    if (act === "hold") { startHold(a); return; }
+    if (act === "set") {
+      var ex = a.closest(".ex").getAttribute("data-ex"), i = +a.getAttribute("data-i"), lg = dayLog(sel, true);
+      var rec = lg.x[ex] || (lg.x[ex] = { s: [], rpe: "", note: "" });
+      while (rec.s.length <= i) rec.s.push(["", "", 0]);
+      rec.s[i][2] = rec.s[i][2] ? 0 : 1;
+      var row = a.closest(".lr"), inp = $$("input", row); rec.s[i][0] = inp[0].value; rec.s[i][1] = inp[1].value;
+      row.classList.toggle("done", !!rec.s[i][2]); a.setAttribute("aria-pressed", String(!!rec.s[i][2]));
+      touch(sel); refreshAll();
+      if (rec.s[i][2] && sel === todayISO) { var e0 = exList(dayOf(sel)).filter(function (x) { return x.id === ex; })[0]; if (e0 && i < setsOf(e0) - 1) startRest(e0.r); }
+      return;
+    }
+    if (act === "rest") { setStatus(sel, statusOf(sel) === "r" ? "" : "r"); return; }
+    if (act === "finish") {
+      if (statusOf(sel) === "w") { setStatus(sel, ""); return; }
+      setStatus(sel, "w");
+      var st = streaks(); toast("Workout complete", st.cur > 1 ? st.cur + "-day streak. Keep it going." : "Streak started");
+      document.body.classList.add("pop"); setTimeout(function () { document.body.classList.remove("pop"); }, 1200);
+      return;
+    }
+    if (act === "habit") { var h = dayLog(sel, true).h, hid = a.getAttribute("data-id"); h[hid] = h[hid] ? 0 : 1; touch(sel); a.classList.toggle("on", !!h[hid]); a.setAttribute("aria-pressed", String(!!h[hid])); return; }
+    if (act === "view") {
+      view3d = a.getAttribute("data-v"); try { localStorage.setItem("gym7.view", view3d); } catch (e) { /* not kept */ }
+      $$(".ex-m[data-3d]").forEach(function (b) { setView(b, view3d); });
+      return;
+    }
+    if (act === "alt3d") {
+      var ae = a.closest(".ex"), ai3 = a.getAttribute("data-i"), card = a.closest(".alt"), box = $(".alt-m", card), open = box.hidden;
+      var ex3 = exList(dayOf(sel)).filter(function (x) { return x.id === ae.getAttribute("data-ex"); })[0];
+      box.hidden = !open; a.setAttribute("aria-expanded", String(open)); a.textContent = open ? "Hide 3D" : "3D view";
+      if (open && ex3 && !box.firstChild) {
+        box.innerHTML = '<div class="g3-host" data-move="' + ex3.id + "~" + ai3 + '" data-t="[' + ex3.t.join(",") + ']" data-label="' + esc(ex3.alt[+ai3][1]) + ' in 3D"></div>';
+        mount3d(card);
+      }
+      return;
+    }
+    if (act === "alt") {
+      var axEl = a.closest(".ex"), axId = axEl.getAttribute("data-ex"), ai = +a.getAttribute("data-i") + 1, alg = dayLog(sel, true);
+      var arec = alg.x[axId] || (alg.x[axId] = { s: [], rpe: "", note: "" });
+      arec.a = (arec.a | 0) === ai ? 0 : ai;
+      touch(sel); syncAlt(axEl); return;
+    }
+    if (act === "lightbox") { openLightbox(a.getAttribute("data-src"), a.getAttribute("data-alt")); return; }
+    if (act === "closelb") { closeLightbox(); return; }
+    if (act === "motion") { setMotion(!motion); return; }
+    if (act === "restskip") { stopRest(false); return; }
+    if (act === "restadd") { REST.left += 15; REST.total += 15; drawRest(); return; }
+  });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("#lightbox").hidden) closeLightbox(); });
+  var inT = null, inDay = null;
+  function commitInput() { if (inDay === null) return; clearTimeout(inT); var k = inDay; inDay = null; touch(k); }
+  function applyField(t) {
+    var f = t && t.getAttribute && t.getAttribute("data-f"); if (f === null || f === undefined) return false;
+    var exEl = t.closest(".ex"); if (!exEl) return false;
+    var ex = exEl.getAttribute("data-ex"), lg = dayLog(sel, true), rec = lg.x[ex] || (lg.x[ex] = { s: [], rpe: "", note: "" });
+    if (f === "rpe") rec.rpe = t.value;
+    else if (f === "note") rec.note = t.value;
+    else { var row = t.closest(".lr"), i = +row.getAttribute("data-i"); while (rec.s.length <= i) rec.s.push(["", "", 0]); rec.s[i][+f] = t.value; }
+    inDay = sel;
+    return true;
+  }
+  document.addEventListener("input", function (ev) { if (applyField(ev.target)) { clearTimeout(inT); inT = setTimeout(commitInput, 500); } });
+  document.addEventListener("change", function (ev) { if (applyField(ev.target)) commitInput(); });
+
+  /* the page can stay open for days: keep "today" current, and re-sync when the reader comes back */
+  function refreshToday(jump) {
+    var t = iso(new Date()); if (t === todayISO) return;
+    var was = todayISO; todayISO = t;
+    if (jump && sel === was) select(t);
+    else { renderSelector(); renderHero(); renderStreak(); mountMedia(document); refreshAll(); }
+  }
+  function onReturn() {
+    refreshToday(true);
+    if (R.db && !R.off && Date.now() - R.last > 30000) pull();
+  }
+
+  /* ───────────── boot ───────────── */
+  function renderAll(fromSelect) {
+    setAccent();
+    renderSelector(); renderHero(); renderStreak(); renderWarm(); renderWorkout(); renderCool(); renderTips();
+    $("#warmTitle").textContent = "Warm-up.";
+    mountMedia(document);
+    refreshAll();
+    if (fromSelect) { /* keep the reader where they are */ }
+  }
+  function boot() {
+    loadLocal();
+    /* always open on today; a date in the hash is honoured only by the local test harness */
+    var h = (location.hash || "").slice(1);
+    sel = DEBUG && validISO(h) ? h : todayISO;
+    if (!DEBUG && location.hash) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sandboxed */ } }
+    calMonth = new Date(parseISO(sel).getFullYear(), parseISO(sel).getMonth(), 1);
+    renderHandbook();
+    renderAll();
+    setMotion(true);
+    drawSync();
+    connect(0);
+    if (DEBUG) window.addEventListener("hashchange", function () { var x = (location.hash || "").slice(1); if (validISO(x) && x !== sel) select(x); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) flushNow(); else onReturn(); });
+    window.addEventListener("pagehide", flushNow);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("resize", syncHeader);
+    setInterval(function () { refreshToday(false); }, 60000);
+    document.documentElement.classList.add("ready");
+  }
+  if (DEBUG) window.__gym = { S: S, R: R, select: select, streaks: streaks, progress: progress, setStatus: setStatus, renderAll: renderAll, refreshToday: refreshToday, flushNow: flushNow, sel: function () { return sel; }, today: function () { return todayISO; } };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+})();

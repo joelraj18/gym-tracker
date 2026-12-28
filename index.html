@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7-Day Gym</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#hero" data-scroll="top">Skip to today’s plan</a>
+
+<header class="gnav">
+  <div class="gnav-in">
+    <a class="brand" href="#hero" data-scroll="top" aria-label="7-Day Gym, back to top">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>
+      <span>7-Day Gym</span>
+    </a>
+    <nav class="gnav-links" aria-label="Sections">
+      <a href="#warmup" data-scroll="warmup">Warm-up</a>
+      <a href="#workout" data-scroll="workout">Workout</a>
+      <a href="#cooldown" data-scroll="cooldown">Cool-down</a>
+      <a href="#handbook" data-scroll="handbook">Handbook</a>
+    </nav>
+    <div class="gnav-r">
+      <button class="ic-btn" id="motionBtn" data-act="motion" aria-pressed="false" aria-label="Pause all motion" title="Pause all motion"></button>
+      <button class="streak-chip" id="navStreak" data-scroll="streakSec" aria-label="Streak"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12.4 2.2c.4 3.1 2 4.5 3.6 6.2 1.5 1.7 3 3.5 3 6.4a7 7 0 0 1-14 0c0-2.2 1-3.8 2.2-5 .3 1.4 1 2.2 2 2.6C8.8 8.6 10 4.8 12.4 2.2z"/></svg><b>0</b></button>
+    </div>
+  </div>
+</header>
+
+<div class="dsel">
+  <div class="dsel-in">
+    <button class="wk-nav" data-act="week" data-d="-1" aria-label="Previous week"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
+    <div class="days" id="days" role="tablist" aria-label="Choose a day"></div>
+    <button class="wk-nav" data-act="week" data-d="1" aria-label="Next week"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+    <button class="today-btn" id="todayBtn" data-act="today" hidden>Today</button>
+  </div>
+</div>
+
+<main>
+  <section id="hero" class="hero" aria-live="polite"></section>
+
+  <section class="sec" id="streakSec" aria-labelledby="streakH">
+    <header class="sh">
+      <h2 id="streakH">Your streak.</h2>
+      <p class="sub">Tap any date to open that day’s plan and log it.</p>
+    </header>
+    <div id="streak"></div>
+    <p class="sync" id="syncNote" role="status"></p>
+  </section>
+
+  <section class="sec" id="warmup" aria-labelledby="warmTitle">
+    <header class="sh">
+      <p class="eyebrow">Before you lift · 10 min</p>
+      <h2 id="warmTitle">Warm-up.</h2>
+      <p class="sub">Raise your heart rate, open the joints you’re about to load, and switch on the muscles. Every demo loops on its own, so you can follow along.</p>
+      <p class="count" id="warmCount"></p>
+    </header>
+    <div id="warmBody"></div>
+  </section>
+
+  <section class="sec" id="workout" aria-labelledby="workTitle">
+    <header class="sh">
+      <p class="eyebrow" id="workEye"></p>
+      <h2 id="workTitle"></h2>
+      <p class="sub">Each photo pair plays at your plan’s tempo. The first number is the move, the second the hold and the third the return. Pick your level and log every set.</p>
+    </header>
+    <div id="workBody"></div>
+  </section>
+
+  <section class="sec" id="cooldown" aria-labelledby="coolH">
+    <header class="sh">
+      <p class="eyebrow">After you lift · 5–10 min</p>
+      <h2 id="coolH">Cool-down.</h2>
+      <p class="sub">Stretches matched to the muscles you just trained. Hold each for 30 seconds, breathe slowly, and never bounce.</p>
+      <p class="count" id="coolCount"></p>
+    </header>
+    <div id="coolBody"></div>
+  </section>
+
+  <section class="sec" id="tipsSec" aria-labelledby="tipsH">
+    <header class="sh">
+      <p class="eyebrow" id="tipsEye"></p>
+      <h2 id="tipsH">Tips &amp; checklist.</h2>
+    </header>
+    <div id="tipsBody"></div>
+    <h3 class="sub-h">Daily checklist</h3>
+    <div id="habits"></div>
+  </section>
+
+  <section class="sec" id="handbook" aria-labelledby="handH">
+    <header class="sh">
+      <h2 id="handH">Handbook.</h2>
+      <p class="sub">Progressive overload, recovery and form, taken from your plan.</p>
+    </header>
+    <div id="handBody"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Weights are recommended starting ranges. Increase gradually while maintaining perfect form, and adjust to your own strength, body weight and training experience. This is not medical advice. Stop if anything hurts.</p>
+  <p>Plan, photos and tips are from your 7-Day Gym Workout Schedule PDF. Form-tutorial buttons open YouTube search results in a new tab.</p>
+</footer>
+
+<div id="rest" class="rest-pill" hidden role="timer" aria-live="off">
+  <div><small>Rest</small><div id="restT">0:00</div></div>
+  <button class="pill-b" data-act="restadd">+15 s</button>
+  <button class="pill-b" data-act="restskip">Skip</button>
+  <i class="rest-bar" id="restBar"></i>
+</div>
+<div id="toast" class="toast" hidden role="status"></div>
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Form guide" data-act="closelb">
+  <button class="lb-x" data-act="closelb" aria-label="Close"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <img alt="">
+</div>
+
+<script src="data.js"></script>
+<script src="poses.js"></script>
+<script src="gym3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
