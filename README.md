@@ -1,26 +1,41 @@
-# 7-Day Gym
+# Gym Tracker
 
 **Live site: https://joelraj18.github.io/gym-tracker/**
 
-![The 7-Day Gym home screen, with the day's workout and a 3D form demo](preview.jpg)
+![The Gym Tracker home screen, with its three plans: 7-Day Gym, 6-Day Gym and Dumbbells Only](preview.jpg)
 
-A seven-day workout plan that runs entirely in the browser. Tap a day to see its warm-up, workout, cool-down,
+Three workout plans that run entirely in the browser. Pick a plan, tap a day to see its warm-up, workout, cool-down,
 tips and checklist, log your sets, and keep a streak going. It is plain HTML, CSS and JavaScript, with no build
 step, no framework and nothing to install.
 
+| Plan | Address | What it is |
+| --- | --- | --- |
+| 7-Day Gym | [`#7-day`](https://joelraj18.github.io/gym-tracker/#7-day) | A different focus every day, in a full gym |
+| 6-Day Gym | [`#6-day`](https://joelraj18.github.io/gym-tracker/#6-day) | The classic split: chest, back, legs, shoulders, arms, legs and abs. Sunday off |
+| Dumbbells Only | [`#dumbbells`](https://joelraj18.github.io/gym-tracker/#dumbbells) | A pair of dumbbells, no bench and no machines. Sunday off |
+
 ## 3D form demos
 
-Every workout and every alternative has a 3D demo: 108 moves, made up of 27 main workouts and 81 alternatives.
-Each demo runs for 30 seconds at 30 frames per second, which is 900 frames. None of those frames are stored
+Every workout and every alternative has a 3D demo: 146 moves in all, 108 for the 7-Day Gym and 38 added for the other two
+plans. Each demo runs for 30 seconds at 30 frames per second, which is 900 frames. None of those frames are stored
 as pictures or video. The browser works out each pose and draws it live.
 
 Drag to rotate the figure. The buttons change the camera, the speed, the direction arrows and the muscle colours.
-In a browser without WebGL the demos switch to a built-in software renderer. Add `?soft=1` to the address to try it.
+In a browser without WebGL the demos switch to a built-in software renderer. Add `?soft=1` to the address
+(`…/gym-tracker/?soft=1#7-day`) to try it.
+
+## Form videos
+
+**Watch form videos** opens YouTube clips in a full-screen, swipeable player inside the page. They start without sound,
+because browsers don't allow anything else. The videos stream from YouTube and belong to their creators, who are named under
+each one. If a clip has been removed, the player moves on to the next.
+
+To change a video, edit its id in `videos.js`. The id is the part after `v=` or `/shorts/` in a YouTube address.
 
 ## Where the log is kept
 
-The log is saved in the browser it was typed into (`localStorage`). It does not sync between devices, and clearing
-the browser's site data erases it.
+Each plan has its own log, saved in the browser it was typed into (`localStorage`). Logs do not sync between devices, and
+clearing the browser's site data erases them.
 
 ## Run it on your computer
 
@@ -32,26 +47,29 @@ Then open http://localhost:8000/.
 
 ## Change something
 
-1. Edit the file. The plan itself (days, exercises, weights and tips) is in `data.js`.
-2. In `index.html`, change `?v=20261228` on the stylesheet and script tags to the current date, so browsers
+1. Edit the file. The 7-Day Gym (days, exercises, weights and tips) is in `data.js`, the other two plans are in `plans.js`.
+2. In `index.html`, change `?v=20261228-2` on the stylesheet and script tags to the current date, so browsers
    fetch the new files instead of their saved copies.
 3. Push to `main`. GitHub Pages publishes the `main` branch from `/ (root)`.
 
-If you rename the repository, update its address in the `og:` tags in `index.html` and the link in `404.html`.
+If you rename the repository, update its address in the `og:` tags in `index.html`, the link in `404.html` and the links above.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `index.html` | Page shell and section containers |
+| `index.html` | Page shell: home screen, plan page and video player |
 | `app.css` | All styling, light and dark |
-| `app.js` | The interface: days, set logging, timers, streaks |
-| `data.js` | The whole plan: days, exercises, alternatives, tips and muscles |
+| `app.js` | The interface: home screen, days, set logging, timers, streaks |
+| `data.js` | The 7-Day Gym: days, exercises, alternatives, tips and muscles, plus the warm-ups, stretches and handbook |
+| `plans.js` | The list of plans, and the exercises, days and tips of the 6-Day Gym and Dumbbells Only |
+| `videos.js` | Which YouTube videos belong to which exercise, and who made them |
+| `reel.js` | The in-page video player |
 | `poses.js` | 2D figures for the warm-ups and stretches |
-| `gym3d.js` | 3D engine, the 108 moves, the pose solver and the software renderer |
+| `gym3d.js` | 3D engine, the 146 moves, the pose solver and the software renderer |
 | `gym3d-fig.js` | The 3D figure's body and head |
 | `three.min.js` | [three.js](https://threejs.org) r159, MIT licence. Keep this version: later ones dropped the build this site uses |
-| `img/` | 78 pictures: start and end photos, muscle maps and the treadmill guide. Two exercises have no photos and show an animated diagram instead |
+| `img/` | Start and end photos and muscle maps from the original plan, start and end stills of the added 3D demos, the home card pictures and the treadmill guide |
 | `404.html` | Shown for a wrong address, with a link home |
 | `preview.jpg` | Picture used above and when the link is shared |
 | `.nojekyll` | Tells GitHub Pages to publish the files as they are |
