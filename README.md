@@ -51,7 +51,7 @@ If you rename the repository, update its address in the `og:` tags in `index.htm
 | `gym3d.js` | 3D engine, the 108 moves, the pose solver and the software renderer |
 | `gym3d-fig.js` | The 3D figure's body and head |
 | `three.min.js` | [three.js](https://threejs.org) r159, MIT licence. Keep this version: later ones dropped the build this site uses |
-| `img/` | 78 pictures: start, end and muscle map for each exercise, plus the treadmill guide |
+| `img/` | 78 pictures: start and end photos, muscle maps and the treadmill guide. Two exercises have no photos and show an animated diagram instead |
 | `404.html` | Shown for a wrong address, with a link home |
 | `preview.jpg` | Picture used above and when the link is shared |
 | `.nojekyll` | Tells GitHub Pages to publish the files as they are |
