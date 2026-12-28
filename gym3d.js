@@ -248,9 +248,14 @@
     loading = Promise.all([lib, fig]).then(function () { return T; });
     return loading;
   }
+  /* ask the browser once, not once per demo: every probe holds one of its few WebGL contexts, and too many makes it
+     drop the real renderer. Ask again only if the renderer was lost, so a dead GPU still falls back to software drawing. */
+  var glOK = null;
   function webglOK() {
     if (/[?&]soft=1/.test(location.search)) return false;
-    try { var c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch (e) { return false; }
+    if (glOK !== null && !(GLR && GLR.lost)) return glOK;
+    try { var c = document.createElement("canvas"); glOK = !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch (e) { glOK = false; }
+    return glOK;
   }
 
   var GEO = {}, MAT = null;
