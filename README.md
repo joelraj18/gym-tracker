@@ -48,7 +48,7 @@ Then open http://localhost:8000/.
 ## Change something
 
 1. Edit the file. The 7-Day Gym (days, exercises, weights and tips) is in `data.js`, the other two plans are in `plans.js`.
-2. In `index.html`, change `?v=20261228-2` on the stylesheet and script tags to the current date, so browsers
+2. In `index.html`, change `?v=20261228-3` on the stylesheet and script tags to the current date, so browsers
    fetch the new files instead of their saved copies.
 3. Push to `main`. GitHub Pages publishes the `main` branch from `/ (root)`.
 

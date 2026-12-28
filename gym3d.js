@@ -3623,6 +3623,7 @@
     raf = 0;
     var dt = Math.min(0.1, Math.max(0, (now - last) / 1000)), any = false, drew = 0;
     last = now;
+    if (QUAL.slow > 40) degrade();      // before drawing, because resizing empties the canvases
     for (var i = 0; i < STAGES.length; i++) {
       var st = STAGES[i];
       if (!st.visible) continue;
@@ -3630,8 +3631,8 @@
       if (st.busy()) any = true;
     }
     if (drew && dt > 0) { STAT.n++; STAT.sum += dt; if (dt > 0.05) STAT.slow++; }
-    if (drew && dt > 0.05) { if (++QUAL.slow > 40) degrade(); } else if (QUAL.slow > 0) QUAL.slow--;
-    if (any) raf = requestAnimationFrame(tick);
+    if (drew && dt > 0.05) QUAL.slow++; else if (QUAL.slow > 0) QUAL.slow--;
+    if (any && !raf) raf = requestAnimationFrame(tick);
   }
   function degrade() {
     QUAL.slow = 0;
