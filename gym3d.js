@@ -560,8 +560,8 @@
   }
   /* pec deck: a seat with an upright back pad, a weight stack behind, and two arms hanging from pivots above the shoulders.
      Returns a function that swings each arm so its handle sits in the given grip (or parks it out to the side). */
-  function pecDeck(scene, M, seatY) {
-    var g = new T.Group(), top = 1.60, pz = -0.10, px = 0.31;
+  function pecDeck(scene, M, seatY, axis) {                          // axis {x, z, r}: levers of the fixed length r on an axis above the shoulder
+    var g = new T.Group(), top = 1.60, pz = axis ? axis.z : -0.10, px = axis ? axis.x : 0.31;
     mesh(g, gBox(0.66, 0.045, 0.07), M.frame, [0, 0.022, 0.30]);
     mesh(g, gBox(0.07, 0.045, 1.0), M.frame, [0, 0.022, -0.16]);
     mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, -0.62]);
@@ -585,12 +585,14 @@
       var c = grip ? grip.p : park, ax = grip ? norm(grip.x) : [0, 1, 0];
       if (ax[1] < 0) ax = mul(ax, -1);
       var hi = add(c, mul(ax, 0.085)), lo = sub(c, mul(ax, 0.085)), y = top - 0.07, elbow = [hi[0] + ax[0] * 0.1, y, hi[2] + ax[2] * 0.1];
+      if (axis) { var w = norm([elbow[0] - A.s * px, 0, elbow[2] - pz]); elbow = [A.s * px + w[0] * axis.r, y, pz + w[2] * axis.r]; }
       aim(A.h, lo, hi); aim(A.b, hi, elbow); aim(A.a, [A.s * px, y, pz], elbow);
       A.k.position.set(elbow[0], elbow[1], elbow[2]);
     }
     return function (K, which) {
-      set(arms.L, which === "L" ? K.gripL : null, [0.74, seatY + 0.60, -0.02]);
-      set(arms.R, which === "R" ? K.gripR : null, [-0.74, seatY + 0.60, -0.02]);
+      var side = axis ? px + axis.r : 0.74, back = axis ? pz : -0.02;
+      set(arms.L, which === "L" ? K.gripL : null, [side, seatY + 0.60, back]);
+      set(arms.R, which === "R" ? K.gripR : null, [-side, seatY + 0.60, back]);
     };
   }
   /* a cable column with a low pulley, standing at x. Returns the pulley point and a function that runs the cable to a stirrup handle in the grip. */
@@ -793,6 +795,7 @@
   }
   function def(o) {
     o.tempo = o.tempo || [2, 1, 2];
+    o.cues = o.cues && o.cues.map(function (c) { return extend(c, {}); });      // a copy: demos built from the same options don't share their captions
     o.views = extend({ tq: [34, 12, 1], front: [0, 8, 1], side: [90, 6, 1], back: [172, 14, 1], top: [0, 72, 0.95] }, o.views || {});
     return o;
   }
@@ -2963,7 +2966,12 @@
       return m;
     };
     MOVES.close_grip_bench = function () {
-      var m = flatPress(0.215, [0, 0.03, 0.12], 0.05, [0.10, -1, 0.75]); m.k0 = armsOf(m.k0, { pole: [0.8, -0.6, 0.5] });
+      var m = flatPress(0.215, [0, 0.03, 0.12], 0.05, [0.10, -1, 0.75]), base = m.k0, S = solve(base).J.shoulderL;
+      m.at = function (u) {                                          // the elbows drop beside the ribs with the forearms upright over them, so the bar drifts towards the feet on the way down
+        var e = mixn(86, -33, u) * DEG, o = 17 * DEG, E = add(S, mul([Math.sin(o) * Math.cos(e), Math.sin(e), Math.cos(o) * Math.cos(e)], B.ua)), x = (0.24 - E[0]) / B.fa, z = -0.20 * u, f = [x, Math.sqrt(1 - x * x - z * z), z], W = add(E, mul(f, B.fa));
+        return onBar(extend(base, {}), add(add(W, mul(f, GRIP.y)), mul(norm(perp([0, 0, 1], f)), GRIP.z)), 1, sub(E, lerp(S, W, 0.5)));
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
       m.cues = six({
         grip: "Overhand grip about shoulder-width, no closer, thumbs wrapped, wrists straight",
         elbow: "Elbows brush past your ribs, about 30° from your sides, never flared out",
@@ -2981,7 +2989,7 @@
       var base = standing({ root: { p: [0, 0.915, 0.02], r: [10, 0, 0] }, neck: [-3, 0, 0], head: [-2, 0, 0],
         legL: { a: [0.11, 0.08, 0.24], fdir: [0.1, 0, 1], up: [0, 1, 0], pole: [0.1, 0.1, 1] }, legR: { a: [-0.11, 0.105, -0.26], fdir: [-0.1, -0.25, 1], up: [0, 1, 0.25], toe: 14, pole: [-0.1, 0.1, 1] } });
       return def({
-        k0: extend(base, { arms: fkArm(base, [0.94, 0.26, -0.10], 24, 0, [0, -0.25, 1]) }), k1: extend(base, { arms: fkArm(base, [-0.045, -0.62, 0.78], 24, 0, [-1, 0, 0.05]) }), tempo: [2, 1, 3],
+        k0: extend(base, { arms: fkArm(base, [0.94, 0.26, -0.10], 24, 0, [0, -0.25, 1]) }), k1: extend(base, { arms: fkArm(base, [-0.005, -0.40, 0.92], 24, 0, [-1, 0, 0.05]) }), tempo: [2, 1, 3],
         frame: { c: [0, 1.0, 0.08], r: 1.55 },
         views: { front: [0, 8, 1.1], grip: [30, 14, 0.32, "gripL"], elbow: [0, 40, 0.62, "elbowL"], spine: [90, 4, 0.75, "back"], feet: [60, 12, 0.6, "feet"] },
         cues: six({
@@ -2995,8 +3003,8 @@
         }),
         heat: { p: ["chest"], s: ["delts"], h: ["abs", "forearms", "back"] },
         build: function (scene, M) {
-          var tl = tower(scene, M, 1.12, 0, -Math.PI / 2, 1.88), tr = tower(scene, M, -1.12, 0, Math.PI / 2, 1.88), ha = strBar(M, 0.12, 0), hb = strBar(M, 0.12, 0); scene.add(ha); scene.add(hb);
-          return function (K) { putOn(ha, K.gripL); putOn(hb, K.gripR); tl.run(K.gripL.p); tr.run(K.gripR.p); };
+          var tl = tower(scene, M, 1.12, 0, -Math.PI / 2, 1.88), tr = tower(scene, M, -1.12, 0, Math.PI / 2, 1.88), ha = strapHandle(scene, M, true), hb = strapHandle(scene, M, true);
+          return function (K) { ha(K.gripL, tl.pul); hb(K.gripR, tr.pul); };
         }
       });
     };
@@ -3025,8 +3033,8 @@
     /* push-ups: a rigid body that tips about the toes. The shoulders are placed at a given height above the hands. */
     function plankPose(al) {
       var a = al * DEG;
-      return { root: { p: [0, 0.148 + 0.866 * Math.sin(a), -0.66 + 0.866 * Math.cos(a)], r: [90 - al, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-4, 0, 0], head: [-6, 0, 0], sh: [0, 0],
-        legs: { a: [0.075, 0.148, -0.66], fdir: [0, -1, 0.22], up: [0, 0.25, 1], toe: 62, pole: [0, -1, 0.3] }, arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 } };
+      return { root: { p: [0, 0.168 + 0.866 * Math.sin(a), -0.66 + 0.866 * Math.cos(a)], r: [90 - al, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-4, 0, 0], head: [-6, 0, 0], sh: [0, 0],
+        legs: extend(tiptoe(0.075, 0.012, -0.6685, 70), { pole: [0, -1, 0.3] }), arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 } };
     }
     function plankFor(sy) {
       var lo = 0, hi = 78, i, m;
@@ -3034,18 +3042,20 @@
       return plankPose((lo + hi) / 2);
     }
     function pushUp(o) {
-      var lat = o.wx - B.shW, L = (B.ua + B.fa) * LOCK, top = plankFor(o.wy + 0.012 + Math.sqrt(L * L - lat * lat)), low = plankFor(o.low), z = solve(top).J.shoulderL[2] - 0.02;
-      function key(p, sh, pole) { return extend(p, { sh: sh, arms: extend({ g: o.g(z), pole: pole || [0.82, 0.35, -1] }, o.hand) }); }
-      return def({
-        k0: key(top, [0.012, 0], o.pole && [1, 0.2, -0.35]), k1: key(low, [-0.014, 0], o.pole), tempo: [2, 1, 2],      // locked out, the elbows always turn outward
+      var lat = o.wx - B.shW, back = o.back || 0.05, L = (B.ua + B.fa) * LOCK, top = plankFor(o.wy + 0.012 + Math.sqrt(L * L - lat * lat - back * back)), low = plankFor(o.low), z = solve(top).J.shoulderL[2] - back;      // back: how far the wrists are behind the shoulders at the top
+      function at(u) {                                               // the body turns round the toes in one piece; locked out, the elbows always turn outward
+        var p = plankPose(90 - mixn(top.root.r[0], low.root.r[0], u * (0.4 + 0.6 * u)));
+        return extend(p, { sh: [mixn(0.012, -0.014, u), 0], arms: extend({ g: o.g(z), pole: o.pole ? lerp([1, 0.2, -0.35], o.pole, u) : [0.82, 0.35, -1] }, o.hand) });
+      }
+      return pathDef(at, { tempo: [2, 1, 2],
         frame: { c: [0, 0.34 + (o.step || 0) * 0.55, 0.12], r: 1.1 + (o.step || 0) * 0.3 },
         views: { tq: [42, 16, 1], front: [0, 8, 0.95], side: [90, 3, 0.96], back: [180, 14, 0.95], top: [0, 80, 0.98], grip: [62, 30, 0.32, "gripL"], elbow: [12, 62, 0.5, "elbowL"], spine: [90, 4, 0.66, "hips"], feet: [128, 12, 0.36, "feet"] },
         cues: o.cues, heat: o.heat || { p: ["chest"], s: ["triceps", "delts"], h: ["abs", "glutes", "quads", "lowback"] },
         build: function (scene, M) {
           scene.add(floorMat(M, 0.9, 2.0, 0.12));
           if (o.step) {                                              // a low bench under the hands
-            mesh(scene, gPad(0.9, 0.1, 0.34, 0.03), M.pad, [0, o.step - 0.069, z + 0.06]);
-            [0.36, -0.36].forEach(function (x) { mesh(scene, gBox(0.05, o.step - 0.1, 0.26), M.frame, [x, (o.step - 0.1) / 2 + 0.01, z + 0.06]); });
+            mesh(scene, gPad(0.9, 0.1, 0.30, 0.03), M.pad, [0, o.step - 0.069, z + 0.115]);
+            [0.36, -0.36].forEach(function (x) { mesh(scene, gBox(0.05, o.step - 0.1, 0.22), M.frame, [x, (o.step - 0.1) / 2 + 0.01, z + 0.115]); });
           }
           return o.db ? twoDB(M, scene) : function () {};
         }
@@ -3053,7 +3063,7 @@
     }
     var PALM = { fwd: [0.14, 0, 1], pn: [0, -1, 0], flat: true, curl: 0.02, spread: 0.7 };
     MOVES.classic_push_up = function () {
-      return pushUp({ wx: 0.285, wy: 0.019, low: 0.185, g: function (z) { return [0.285, -0.012, z + GRIP.y]; }, hand: PALM,
+      return pushUp({ wx: 0.30, wy: 0.041, low: 0.205, g: function (z) { return [0.30, 0.010, z + GRIP.y]; }, hand: PALM,
         cues: six({
           grip: "Hands flat, slightly wider than your shoulders, fingers spread and pointing forward",
           elbow: "Elbows point back at about 45°, not straight out to the sides",
@@ -3065,7 +3075,7 @@
         }) });
     };
     MOVES.db_push_up = function () {
-      return pushUp({ wx: 0.30, wy: 0.058 + GRIP.y, low: 0.255, db: true, g: function (z) { return [0.30 - GRIP.z, 0.058, z]; }, hand: { fwd: [0, -1, 0], pn: [-1, 0, 0], grip: GRIP },
+      return pushUp({ wx: 0.30, wy: 0.070 + GRIP.y, low: 0.267, db: true, g: function (z) { return [0.30 - GRIP.z, 0.070, z]; }, hand: { fwd: [0, -1, 0], pn: [-1, 0, 0], grip: GRIP },
         cues: six({
           grip: "Hold the dumbbell handles with the palms facing each other, wrists straight and strong",
           elbow: "Elbows point back at about 45°, not straight out to the sides",
@@ -3078,19 +3088,16 @@
     };
 
     /* ── back ── */
-    /* a hinge with straight arms hanging from the shoulders, placed so the hands end up at height y and depth z */
-    function hangAt(pitch, y, z, o) {
-      var p = hinge([0, 0, 0], pitch, o.lumb), G;
-      p.arms = overhand(p, o.dir || [0.06, -1, 0], 3);
-      G = solve(p).gripL.p; p.root = extend(p.root, { p: [0, y - G[1], z - G[2]] });
-      return p;
-    }
+    /* straight arms with a bar right in front of the legs. deg: how far forward of straight down they point */
+    function barDown(p, deg, x) { p.arms = overhand(p, [x || 0.06, -Math.cos(deg * DEG), Math.sin(deg * DEG)], 3); return p; }
     /* a barbell loaded with full-size plates, so it rests on the floor at the height a real one does */
     function floorBar(M) { var b = barbell(M); [1, -1].forEach(function (s) { mesh(b, gCyl(0.225, 0.225, 0.045, 44), M.plate, [s * 0.712, 0, 0], null, [0, 0, Math.PI / 2]); }); return b; }
     MOVES.deadlift = function () {
-      var a = hangAt(63, 0.225, 0.095, {}), m = hangAt(55, 0.51, 0.115, {}), b = hangAt(1, 0.80, 0.135, { dir: [0.06, -1, 0.10] });
-      b.root = extend(b.root, { p: [0, Math.min(b.root.p[1], 0.945), b.root.p[2]] });
-      return pathDef(through(a, m, b), { tempo: [2, 1, 2],
+      function at(u) {                                               // the knees open first, then the hips come forward, and the bar slides up close to the shins and thighs
+        function q(a, m, b) { return a * (1 - u) * (1 - u) + (4 * m - a - b) * u * (1 - u) + b * u * u; }      // a on the floor, m at the knees, b at the top
+        return barDown(hinge([0, q(0.622, 0.854, 0.946), q(-0.325, -0.27, -0.01)], q(62, 55, 1.5)), 3.3 + u * (-6.7 + u * (29.5 + u * (-123.7 + u * 113))), 0.10);
+      }
+      return pathDef(at, { tempo: [2, 1, 2],
         frame: { c: [0, 0.80, -0.08], r: 1.45 },
         views: { tq: [48, 10, 1], front: [0, 8, 1.1], grip: [40, 14, 0.32, "gripL"], elbow: [60, 6, 0.6, "elbowL"], spine: [90, 4, 0.8, "back"], feet: [38, 12, 0.5, "feet"] },
         cues: six({
@@ -3188,8 +3195,8 @@
     MOVES.db_squeeze_press = function () {
       var p = onFloor(), K = solve(p), S = K.J.shoulderL, c = add(K.thorax.p, qrot(K.thorax.q, [0, 0.10, 0.125]));
       function arms(g, fwd, pole) { return extend(p, { arms: { g: g, fwd: fwd, pn: [-1, 0, 0], pole: pole, grip: GRIP } }); }
-      return floorMove({
-        k0: arms([0.060, S[1] + 0.628, S[2] + 0.02], [-0.22, 1, 0], [0.6, -0.4, 0.6]), k1: arms([0.060, c[1] + 0.075, c[2]], [-0.35, 1, -0.05], [0.7, -1, 0.9]),
+      var m = floorMove({
+        k0: arms([0.060, S[1] + 0.628, S[2] + 0.02], [-0.22, 1, 0], [0.6, -0.4, 0.6]), k1: arms([0.060, c[1] + 0.105, c[2]], [-0.35, 1, -0.05], [1, -1, 0.7]),
         cues: {
           grip: "Palms face each other, push the two dumbbells hard together and never let go of that squeeze",
           elbow: "Elbows close to your sides, they brush the floor at the bottom",
@@ -3200,7 +3207,10 @@
           pins: { side: ["chest", "gripL"] }
         },
         heat: { p: ["chest"], s: ["triceps", "delts"], h: ["forearms", "abs", "back"] }
-      });
+      }), a = m.k0, b = m.k1;
+      m.at = function (u) { return straightWrists(mixPose(a, b, u), "arms"); };      // the dumbbells roll against each other, the wrists stay straight
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      return m;
     };
     MOVES.db_floor_fly = function () {
       var p = onFloor();
@@ -3222,14 +3232,15 @@
     MOVES.db_pullover = function () {
       var p = onFloor();
       function at(u) {
-        var a = mixn(4, 76, u) * DEG, d = [-0.045, Math.cos(a), -Math.sin(a)], e = [0, -Math.sin(a), -Math.cos(a)];
-        return extend(p, { sh: [-0.012, 0.03 * u], arms: { dir: local(p, d), bend: local(p, add([-0.77, 0, 0], mul(e, 0.64))), el: 22, pron: 220, wrist: -78, flat: true, curl: 0.12, spread: 0.2 } });
+        var q = extend(p, { sh: [-0.012, 0.03 * u] }), S = solve(q).J.shoulderL, a = mixn(4, 76, u) * DEG, ax = [0, Math.cos(a), -Math.sin(a)], e = [0, -Math.sin(a), -Math.cos(a)];      // ax: along the arms, e: on over the head
+        var f = norm(add([-0.55, 0, 0], mul(e, 0.84))), wx = 0.066 - f[0] * GRIP.y, l = len(sub(bentTo(S, ax, 22), S)), W = add([wx, S[1], S[2]], mul(ax, Math.sqrt(l * l - (S[0] - wx) * (S[0] - wx))));
+        return extend(q, { arms: { g: add(add(W, mul(f, GRIP.y)), mul(ax, GRIP.z)), fwd: f, pn: ax, flat: true, curl: 0.12, spread: 0.2, pole: add([1, 0, 0], mul(e, -0.6)) } });
       }
       return floorMove({ at: at, k0: at(0), k1: at(1), tempo: [3, 1, 2], frame: { c: [0, 0.40, -0.30], r: 1.35 },
         kit: function (M, scene) {
           var d = dumbbell(M); d.scale.set(1.15, 1.15, 1.15); scene.add(d);
-          return function (K) {                                      // the handle runs between the thumbs and forefingers, back along the forearms
-            var c0 = mid(K.gripL.p, K.gripR.p), e = mid(K.J.elbowL, K.J.elbowR), ax = norm(sub(mid(K.J.wristL, K.J.wristR), e)), c = sub(sub(c0, mul(ax, 0.082)), mul(K.gripL.x, 0.028)), z = norm(perp([1, 0, 0], ax)), q = qbasis(ax, cross(z, ax), z);
+          return function (K) {                                      // the handle runs between the thumbs, back along the forearms
+            var ax = K.gripL.z, c = sub(mid(K.gripL.p, K.gripR.p), mul(ax, 0.073)), z = norm(perp([1, 0, 0], ax)), q = qbasis(ax, cross(z, ax), z);
             d.position.set(c[0], c[1], c[2]); d.quaternion.set(q[0], q[1], q[2], q[3]);
           };
         },
@@ -3285,10 +3296,10 @@
     MOVES.db_lunge = function () {
       function at(u) {
         var s = smooth(u / 0.62), d = smooth((u - 0.12) / 0.88), lift = Math.sin(Math.PI * s) * 0.09;      // step back first, then sink
-        var f = slerp([0, 0, 1], REAR.fdir, smooth(s * 1.15 - 0.15)), g = slerp([0, 1, 0], REAR.up, smooth(s * 1.15 - 0.15)), lean = 10 * d;
-        return sideHang({ root: { p: [0, mixn(0.945, 0.515, d), mixn(0, -0.255, Math.max(d, s * 0.45))], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0], sh: [0, 0], arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 },
+        var lean = 10 * d, back = 1 - (1 - d) * (1 - 0.65 * s);
+        return sideHang({ root: { p: [0, mixn(0.945, 0.53, d), -0.42 * back], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0], sh: [0, 0], arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 },
           legL: { a: [0.10, 0.08, 0], fdir: [0.08, 0, 1], up: [0, 1, 0], pole: [0.08, 0.2, 1] },
-          legR: { a: [-0.10, mixn(0.08, 0.148, s) + lift, mixn(0, -0.80, s)], fdir: f, up: g, toe: 58 * s, pole: [-0.05, 0.1, 1] } });
+          legR: extend(tiptoe(-0.10, lift, mixn(0.118, -0.90, s), 70 * smooth(s * 1.15 - 0.15)), { pole: [-0.05, 0.1, 1] }) }, 0.13);
       }
       return pathDef(at, { tempo: [2.2, 0.6, 2.2],
         frame: { c: [0, 0.78, -0.22], r: 1.5 },
@@ -3358,31 +3369,32 @@
       });
     };
     /* Romanian deadlifts with the arms hanging straight from start to finish */
-    function rdl(id, o) {
-      var m = MOVES[id]();
-      m.k0 = hangAt(4, 0.785, 0.125, { dir: [o.x, -1, 0.09] }); m.k1 = hangAt(66, 0.43, 0.105, { dir: [o.x, -1, 0] });
+    function rdl(id, at) {
+      var m = MOVES[id](); m.at = at; m.k0 = at(0); m.k1 = at(1);
       m.heat = { p: ["hams", "glutes"], s: [], h: ["lowback", "forearms", "abs", "lats"] };
       return m;
     }
-    MOVES.barbell_rdl = function () { return rdl("db_rdl~0", { x: 0.08 }); };
+    /* the knees keep one soft bend while the hips travel back on an arc round the ankles, and the bar stays on the legs from the thighs to the shins */
+    MOVES.barbell_rdl = function () {
+      return rdl("db_rdl~0", function (u) {
+        var z = -0.31 * u, y = 0.08 + Math.sqrt(0.7247 - (z - 0.02) * (z - 0.02));
+        return barDown(hinge([0, y, z], mixn(2, 76, u)), 16 - 55.3 * u + 30 * u * u);
+      });
+    };
     /* the dumbbells slide down the front of the thighs: straight arms, a little forward at the top, close to the shins at the bottom */
     MOVES.db_romanian = function () {
-      var m = rdl("db_rdl", { x: -0.02 });
-      m.at = function (u) {
+      return rdl("db_rdl", function (u) {
         var a = (17.5 - 33 * u + 12.5 * u * u) * DEG, p = hinge([0, mixn(0.937, 0.858, u), mixn(0.01, -0.324, u)], mixn(3, 66, u));
         p.arms = overhand(p, [-0.02, -Math.cos(a), Math.sin(a)], 3); return p;
-      };
-      m.k0 = m.at(0); m.k1 = m.at(1);
-      return m;
+      });
     };
     MOVES.db_calf_raise = function () {
-      function key(deg) {
-        var t = deg * DEG, A = [0.10, 0.02 + 0.06 * Math.cos(t) + 0.10 * Math.sin(t), 0.10 + 0.06 * Math.sin(t) - 0.10 * Math.cos(t)];
+      function at(u) {
+        var L = tiptoe(0.10, 0, 0.118, 50 * u), A = L.a;
         return sideHang({ root: { p: [0, A[1] + 0.864, A[2] + 0.005], r: [0, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], sh: [0, 0], arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 },
-          legs: { a: A, fdir: [0, -Math.sin(t), Math.cos(t)], up: [0, Math.cos(t), Math.sin(t)], pole: [0.05, 0.1, 1], toe: deg } });
+          legs: L });
       }
-      return def({
-        k0: key(0), k1: key(50), tempo: [2, 1, 3], frame: { c: [0, 0.94, 0.02], r: 1.4 },
+      return pathDef(at, { tempo: [2, 1, 3], frame: { c: [0, 0.94, 0.02], r: 1.4 },
         views: { front: [24, 8, 1.1], grip: [40, 14, 0.34, "gripL"], elbow: [90, 6, 0.6, "kneeL"], spine: [90, 4, 0.8, "back"], feet: [60, 10, 0.42, "feet"] },
         cues: six({
           grip: "A dumbbell in each hand at your sides, palms in, arms long",
@@ -3399,6 +3411,13 @@
     };
 
     /* ── shoulders ── */
+    /* a press on a bar or a level handle: the wrists follow the forearms as far as the bar allows */
+    function keepOnBar(m) { var path = m.at; m.at = function (u) { var p = path(1 - (1 - u) * (1 - 0.6 * u)); return onBar(p, p.arms.g, 1, p.arms.pole); }; m.k0 = m.at(0); m.k1 = m.at(1); return m; }
+    function pressArm(p, d, f, pn) {                                 // d: where the upper arm points, f: the forearm, pn: the palm. The wrist stays straight
+      var S = solve(p).J.shoulderL, E = add(S, mul(norm(d), B.ua)), W;
+      f = norm(f); pn = norm(perp(pn, f)); W = add(E, mul(f, B.fa));
+      return extend(p, { arms: { g: add(add(W, mul(f, GRIP.y)), mul(pn, GRIP.z)), fwd: f, pn: pn, pole: sub(E, lerp(S, W, 0.5)), grip: GRIP } });
+    }
     function overheadTop(base, gx, z, pn) {                          // hands locked out above the shoulders, which rise with the arms
       var S = solve(base).J.shoulderL, lat = gx - S[0], L = (B.ua + B.fa) * LOCK, dz = z - S[2];
       return { g: [gx, S[1] + Math.sqrt(L * L - lat * lat - dz * dz) + GRIP.y, z + GRIP.z], fwd: [0, 1, 0], pn: pn || [0, 0, 1], pole: [0.5, -0.6, 0.3], grip: GRIP };
@@ -3406,17 +3425,21 @@
     MOVES.barbell_ohp = function () {
       var m = MOVES["db_overhead_press~1"](), base = extend(m.k0, { sh: [0, 0] }), up = extend(base, { sh: [0, 0.028] });
       function key(P, g, pole, nk) { return extend(P, { neck: [nk, 0, 0], head: [nk * 0.6, 0, 0], arms: { g: g, fwd: [0, 1, 0], pn: [0, 0, 1], pole: pole, grip: GRIP } }); }
-      var top = extend(up, { neck: [2, 0, 0], head: [2, 0, 0], arms: overheadTop(up, 0.26, -0.035) });
-      m.at = through(key(base, [0.26, 1.505, 0.175], [0.25, -1, 0.35], -4), key(extend(base, { sh: [0, 0.01] }), [0.26, 1.79, 0.19], [0.7, -1, 0.25], -9), top);      // up in front of the face, then back over the head
-      m.k0 = m.at(0); m.k1 = m.at(1); m.frame = { c: [0, 1.12, 0.04], r: 1.58 };
+      var top = extend(up, { neck: [2, 0, 0], head: [2, 0, 0], arms: overheadTop(up, 0.29, -0.035) });
+      m.at = through(key(base, [0.29, 1.505, 0.175], [0.4, -1, 0.35], -4), key(extend(base, { sh: [0, 0.01] }), [0.29, 1.79, 0.19], [0.6, -1, 1], -9), top);      // up in front of the face, then back over the head
+      keepOnBar(m); m.frame = { c: [0, 1.12, 0.04], r: 1.58 };
       m.heat = { p: ["delts"], s: ["triceps", "traps"], h: ["abs", "glutes", "forearms"] };
       cue(m, "spine", "Squeeze the glutes and keep the ribs down so the low back doesn't arch", ["lowback", "belly"]);
       cue(m, "front", "Press up close to your face, then move the head through under the bar", ["gripL", "gripR"]);
       return m;
     };
     MOVES.db_shoulder_press = function () {
-      var m = MOVES.db_overhead_press(), up = extend(m.k1, { sh: [0, 0.028] });
-      m.k1 = extend(up, { arms: overheadTop(up, 0.17, -0.005) }); m.frame = { c: [0, 1.08, 0.04], r: 1.52 };
+      var m = MOVES.db_overhead_press(), base = m.k0;
+      m.at = function (u) {                                          // the upper arms swing up and out, the forearms stay upright and lean in only at the top
+        var e = mixn(-39, 88, u) * DEG, o = mixn(45, 20, u) * DEG, l = mixn(0, 8, u * u) * DEG;
+        return pressArm(extend(base, { sh: [0, 0.028 * u] }), [Math.cos(e) * Math.cos(o), Math.sin(e), Math.cos(e) * Math.sin(o)], [-Math.sin(l), Math.cos(l), 0], [0, 0, 1]);
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1); m.frame = { c: [0, 1.08, 0.04], r: 1.52 };
       m.heat = { p: ["delts"], s: ["triceps", "traps"], h: ["abs", "glutes", "forearms"] };
       cue(m, "front", "Press up until the arms are straight, biceps by your ears", ["gripL", "gripR"]);
       return m;
@@ -3424,8 +3447,13 @@
     MOVES.arnold_press = function () {
       var base = standing({ sh: [0, 0], legs: { f: [0.13, 0], yaw: 10, pole: [0.1, 0, 1] } }), up = extend(base, { sh: [0, 0.028] });
       function key(P, g, pn, pole) { return extend(P, { arms: { g: g, fwd: [0, 1, 0], pn: pn, pole: pole, grip: GRIP } }); }
-      var a = key(base, [0.17, 1.50, 0.235], [-0.12, 0, -1], [0.12, -1, 0.6]), b = key(extend(base, { sh: [0, 0.01] }), [0.33, 1.70, 0.17], [-1, 0, 0.12], [0.8, -1, 0.15]), c = extend(up, { arms: overheadTop(up, 0.17, -0.005) });
-      return pathDef(through(a, b, c), { tempo: [2, 1, 2],
+      var a = key(base, [0.17, 1.50, 0.235], [-0.12, 0, -1], [0.12, -1, 0.6]), b = key(extend(base, { sh: [0, 0.01] }), [0.33, 1.70, 0.17], [-1, 0, 0.12], [0.8, -1, 0.15]), c = extend(up, { arms: overheadTop(up, 0.17, -0.005) }), path = through(a, b, c), ea = elbowOf(a), eb = elbowOf(b), ec = elbowOf(c), em = 2 * eb - (ea + ec) / 2;
+      function elbowOf(p) { var J = solve(p).J, x = norm(sub(J.elbowL, J.shoulderL)), y = norm(sub(J.wristL, J.elbowL)); return Math.acos(clamp(dot(x, y), -1, 1)) / DEG; }
+      function at(u) {                                               // the hands keep their path, how far they are from the shoulders follows from an evenly opening elbow
+        var p = path(u), A = p.arms, f = norm(A.fwd), off = add(mul(f, GRIP.y), mul(norm(perp(A.pn, f)), GRIP.z)), S = solve(p).J.shoulderL;
+        return armsOf(p, { g: add(bentTo(S, sub(sub(A.g, off), S), mixn(mixn(ea, em, u), mixn(em, ec, u), u)), off) });
+      }
+      return pathDef(at, { tempo: [2, 1, 2],
         frame: { c: [0, 1.08, 0.04], r: 1.52 },
         views: { grip: [30, 14, 0.32, "gripL"], elbow: [10, 8, 0.6, "elbowL"], spine: [90, 4, 0.7, "lowback"], feet: [24, 12, 0.5, "feet"] },
         cues: six({
@@ -3444,7 +3472,7 @@
     MOVES.front_raise = function () {
       var base = standing({ sh: [0, 0] });
       return def({
-        k0: extend(base, { arms: overhand(base, [0.02, -1, 0.16], 12, [0, 0.1, 1]) }), k1: extend(base, { arms: overhand(base, [0.06, 0.05, 1], 12, [0, 1, 0]) }), tempo: [2, 1, 3], frame: FR,
+        k0: extend(base, { arms: overhand(base, [0, -1, 0.32], 12, [0, 0.1, 1]) }), k1: extend(base, { arms: overhand(base, [0.06, 0.05, 1], 12, [0, 1, 0]) }), tempo: [2, 1, 3], frame: FR,
         views: { grip: [40, 12, 0.32, "gripL"], elbow: [70, 10, 0.6, "elbowL"], spine: [90, 4, 0.75, "back"], feet: [24, 12, 0.5, "feet"] },
         cues: six({
           grip: "Overhand grip, palms facing your thighs, thumbs wrapped",
@@ -3463,11 +3491,11 @@
     /* ── abs ── */
     MOVES.russian_twist = function () {
       function at(u) {
-        var a = mixn(-1, 1, u), p = { root: { p: [0, 0.108, -0.10], r: [-34, 0, 0] }, lumbar: [6, 0, a * 14], thorax: [8, 0, a * 26], neck: [6, 0, -a * 14], head: [6, 0, -a * 8], sh: [0.01, 0], arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 },
-          legs: { a: [0.09, 0.085, 0.55], fdir: [0, 0.42, 1], up: [0, 1, -0.42], pole: [0.08, 1, 0.3] } };
+        var a = mixn(-1, 1, u), p = { root: { p: [0, 0.135, -0.10], r: [-49, 0, 0] }, lumbar: [4, 0, a * 14], thorax: [4, 0, a * 26], neck: [12, 0, -a * 14], head: [12, 0, -a * 8], sh: [0.01, 0], arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 },
+          legs: { a: [0.09, 0.096, 0.55], fdir: [0, 0.42, 1], up: [0, 1, -0.42], pole: [0.08, 1, 0.3] } };
         return endHold(p, [0, 0.03 - 0.07 * a * a, 0.36], 12);
       }
-      return pathDef(at, { tempo: [1.5, 0.5, 1.5],
+      return pathDef(at, { tempo: [2, 1, 2], acts: ["Ribs turn about 40° to each side", "Hips and knees stay still", "Back stays long, leaning back 45°"],
         frame: { c: [0, 0.45, 0.08], r: 1.05 },
         views: { tq: [32, 14, 1], front: [0, 12, 1], side: [90, 6, 1], back: [180, 14, 1], top: [0, 70, 1], grip: [20, 20, 0.36, "hands"], elbow: [30, 20, 0.55, "elbowL"], spine: [100, 6, 0.7, "back"], feet: [30, 14, 0.5, "feet"] },
         cues: six({
@@ -3476,7 +3504,7 @@
           spine: "Lean back about 45° with a long, straight back, never slumped",
           feet: "Heels lightly on the floor (lift them to make it harder), knees still",
           side: "Turn your ribs and shoulders to one side, eyes follow the weight",
-          tq: "Move slowly from side to side, one second each way, and breathe",
+          tq: "Move slowly from side to side, about two seconds each way, and breathe",
           pins: { spine: ["back", "lowback"], side: ["chest"], tq: ["belly"] }
         }),
         heat: { p: ["abs"], s: ["lowback"], h: ["forearms", "delts", "quads"] },
@@ -3484,7 +3512,7 @@
       });
     };
     MOVES.plank = function () {
-      var top = plankFor(0.345), K = solve(top), S = K.J.shoulderL, w = [0.165, 0.042, S[2] + 0.275];
+      var top = plankFor(0.356), K = solve(top), S = K.J.shoulderL, w = [0.165, 0.053, S[2] + 0.275];
       var arms = { w: w, pole: [0.25, -1, -0.35], pron: 90, curl: 0.82, spread: 0.1 };
       /* start: the same elbows and toes with the knees resting on the floor */
       var a = 17.5 * DEG, r = 90 - 17.5, low = extend(top, { root: { p: [0, 0, 0], r: [r, 0, 0] } }), S0 = solve(low).J.shoulderL;
@@ -3510,7 +3538,7 @@
     /* ── corrected takes on demos of the 7-Day plan. The original versions stay in this file as they were; plans.js picks between them ── */
     MOVES.incline_push_up = function () {
       var H = 0.40;
-      return pushUp({ wx: 0.285, wy: 0.019 + H, low: 0.185 + H, step: H, g: function (z) { return [0.285, -0.012 + H, z + GRIP.y]; }, hand: PALM,
+      return pushUp({ wx: 0.30, wy: 0.036 + H, low: 0.215 + H, step: H, g: function (z) { return [0.30, 0.005 + H, z + GRIP.y]; }, hand: PALM,
         cues: six({
           grip: "Hands flat on a bench, sturdy chair or step, slightly wider than your shoulders",
           elbow: "Elbows point back at about 45°, not straight out to the sides",
@@ -3522,7 +3550,7 @@
         }) });
     };
     MOVES.close_push_up = function () {
-      return pushUp({ wx: 0.15, wy: 0.019, low: 0.20, pole: [0.25, 0.35, -1], g: function (z) { return [0.15, -0.012, z + GRIP.y]; }, hand: PALM,
+      return pushUp({ wx: 0.15, wy: 0.041, low: 0.225, back: 0.09, pole: [0.45, 0.35, -1], g: function (z) { return [0.15, 0.010, z + GRIP.y]; }, hand: PALM,
         heat: { p: ["triceps"], s: ["chest", "delts"], h: ["abs", "glutes", "quads", "lowback"] },
         cues: six({
           grip: "Hands flat under your chest, just inside shoulder-width, fingers forward",
@@ -3536,10 +3564,10 @@
     };
     MOVES.machine_shoulder_press = function () {
       var m = MOVES["db_overhead_press~0"](), up = extend(m.k1, { sh: [0, 0.028] }), S = solve(up).J.shoulderL, c = [0.42, S[1] + 0.34, -0.46];
-      m.k1 = extend(up, { arms: extend(overheadTop(up, 0.20, S[2] + 0.02), { pole: [0.4, -1, 0.1] }) }); m.k0 = armsOf(m.k0, { g: [0.33, S[1] + 0.11, S[2] + 0.09], pole: [0.7, -1, 0.1] }); m.frame = { c: [0, 1.06, 0.05], r: 1.5 };
+      m.k1 = extend(up, { arms: extend(overheadTop(up, 0.28, S[2] + 0.02), { pole: [0.6, -1, 0.35] }) }); m.k0 = armsOf(m.k0, { g: [0.43, S[1] + 0.11, S[2] + 0.09], pole: [0.8, -1, 0.35] }); m.frame = { c: [0, 1.06, 0.05], r: 1.5 };
       m.heat = { p: ["delts"], s: ["triceps", "traps"], h: ["abs", "glutes", "forearms"] };
       cue(m, "front", "Press up until the arms are straight but not slammed locked, don't shrug", ["gripL", "gripR"]);
-      onLevers(m, c, "arms", true);
+      onLevers(m, c, "arms", true); keepOnBar(m);
       m.build = function (scene, M) {                                // the backrest ends below the neck, the head stays free
         var g = new T.Group(); scene.add(g); pressSeat(g, M, 0.34, 0.56, 0.38);
         mesh(g, gBox(0.80, 0.06, 0.06), M.frame, [0, c[1], c[2]]); mesh(g, gBox(0.6, 0.045, 0.07), M.frame, [0, 0.022, 0.27]);
@@ -3590,8 +3618,9 @@
     /* the pec deck used backwards: chest on the pad, both arms sweep back as one piece with a soft elbow */
     MOVES.reverse_pec_deck = function () {
       var seatY = 0.47, base = { root: { p: [0, seatY + 0.098, -0.02], r: [8, 0, 0] }, lumbar: [2, 0, 0], thorax: [2, 0, 0], neck: [-3, 0, 0], head: [-2, 0, 0], sh: [0, 0], arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 }, legs: { f: [0.21, 0.40], yaw: 12, pole: [0.35, 0.4, 1] } };
+      var a = extend(base, { sh: [0.014, 0], arms: fkArm(base, [0.08, -0.05, 1], 20, 0, [-1, 0, 0]) }), b = extend(base, { sh: [-0.016, 0], arms: fkArm(base, [1, -0.05, -0.12], 20, 0, [0.12, 0, 1]) }), hub = axisOf({ k0: a, k1: b }, 0.085);
       return def({
-        k0: extend(base, { sh: [0.014, 0], arms: fkArm(base, [0.08, -0.05, 1], 20, 0, [-1, 0, 0]) }), k1: extend(base, { sh: [-0.016, 0], arms: fkArm(base, [1, -0.05, -0.12], 20, 0, [0.12, 0, 1]) }), tempo: [2, 1, 3],
+        k0: a, k1: b, tempo: [2, 1, 3],
         frame: { c: [0, 0.92, 0.10], r: 1.4 },
         views: { tq: [140, 20, 1], front: [180, 12, 1.05], side: [90, 5, 1], back: [30, 16, 1.05], top: [180, 72, 0.95], grip: [140, 18, 0.36, "gripL"], elbow: [160, 50, 0.65, "elbowL"], spine: [90, 4, 0.8, "back"], feet: [120, 14, 0.55, "feet"] },
         cues: six({
@@ -3606,18 +3635,18 @@
         heat: { p: ["delts"], s: ["back", "traps"], h: ["triceps", "forearms"] },
         acts: ["Shoulders 5° → 97° from straight ahead · sweep back"],     // measured against the torso, a level sweep would read as "lower the arm"
         build: function (scene, M) {
-          var g = new T.Group(), top = 1.60, pz = 0.12; scene.add(g);
+          var g = new T.Group(), top = 1.60, pz = hub.z; scene.add(g);
           mesh(g, gBox(0.66, 0.045, 0.07), M.frame, [0, 0.022, -0.34]); mesh(g, gBox(0.07, 0.045, 1.1), M.frame, [0, 0.022, 0.16]); mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, 0.72]);
           mesh(g, gBox(0.07, seatY - 0.09, 0.07), M.frame, [0, (seatY - 0.09) / 2 + 0.02, -0.07]); mesh(g, gPad(0.38, 0.07, 0.40, 0.022), M.pad, [0, seatY - 0.035, -0.08]);
-          mesh(g, gPad(0.30, 0.07, 0.40, 0.022), M.pad, [0, seatY + 0.43, 0.205], null, [Math.PI / 2 + 0.12, 0, 0]); mesh(g, gBox(0.06, 0.06, 0.22), M.frame, [0, seatY + 0.42, 0.33]);
+          mesh(g, gPad(0.22, 0.07, 0.40, 0.022), M.pad, [0, seatY + 0.43, 0.205], null, [Math.PI / 2 + 0.12, 0, 0]); mesh(g, gBox(0.06, 0.06, 0.22), M.frame, [0, seatY + 0.42, 0.33]);
           mesh(g, gBox(0.09, top + 0.06, 0.09), M.frame, [0, (top + 0.06) / 2, 0.46]); mesh(g, gBox(0.30, 0.8, 0.15), M.stack, [0, 0.46, 0.62]);      // the hands start right above the stack
           for (var i = 0; i < 7; i++) mesh(g, gBox(0.31, 0.012, 0.155), M.frame, [0, 0.15 + i * 0.1, 0.62]);
-          mesh(g, gBox(0.76, 0.07, 0.09), M.frame, [0, top + 0.035, pz]); mesh(g, gBox(0.09, 0.07, 0.40), M.frame, [0, top + 0.035, 0.30]);
-          function lever(s) { mesh(g, gCyl(0.05, 0.05, 0.10, 20), M.steel, [s * 0.31, top - 0.03, pz]); return { s: s, a: stick(g, 0.024, M.frame), b: stick(g, 0.024, M.frame), h: stick(g, 0.0165, M.rubber, 16), k: mesh(g, gSphere(), M.frame, null, [0.03, 0.03, 0.03]) }; }
+          mesh(g, gBox(0.76, 0.07, 0.09), M.frame, [0, top + 0.035, pz]); mesh(g, gBox(0.09, 0.07, 0.50 - pz), M.frame, [0, top + 0.035, (0.50 + pz) / 2]);
+          function lever(s) { mesh(g, gCyl(0.05, 0.05, 0.10, 20), M.steel, [s * hub.x, top - 0.03, pz]); return { s: s, a: stick(g, 0.024, M.frame), b: stick(g, 0.024, M.frame), h: stick(g, 0.0165, M.rubber, 16), k: mesh(g, gSphere(), M.frame, null, [0.03, 0.03, 0.03]) }; }
           function set(A, G) {
             var ax = norm(G.x); if (ax[1] < 0) ax = mul(ax, -1);
-            var hi = add(G.p, mul(ax, 0.085)), y = top - 0.07, e = [hi[0], y, hi[2]];
-            aim(A.h, sub(G.p, mul(ax, 0.085)), hi); aim(A.b, hi, e); aim(A.a, [A.s * 0.31, y, pz], e); A.k.position.set(e[0], e[1], e[2]);
+            var hi = add(G.p, mul(ax, 0.085)), y = top - 0.07, w = norm([hi[0] - A.s * hub.x, 0, hi[2] - pz]), e = [A.s * hub.x + w[0] * hub.r, y, pz + w[2] * hub.r];      // a lever of one length
+            aim(A.h, sub(G.p, mul(ax, 0.085)), hi); aim(A.b, hi, e); aim(A.a, [A.s * hub.x, y, pz], e); A.k.position.set(e[0], e[1], e[2]);
           }
           var L = lever(1), R = lever(-1);
           return function (K) { set(L, K.gripL); set(R, K.gripR); };
@@ -4134,15 +4163,20 @@
       };
       return m;
     };
-    /* a rope on a cable: each fist holds one end below its knob, the two strands meet at a ring `l` away from the hands */
-    function ropeEnds(scene, M, l) {
+    /* a rope on a cable: each fist holds one end below its knob, the two strands meet at a ring `l` away from the hands.
+       o.side: 1 = the strand always leaves the fist on the thumb side, -1 = on the little-finger side; o.long: strands of this length, so the ring moves when the hands spread */
+    function ropeEnds(scene, M, l, o) {
+      o = o || {};
       function ball(r, mat) { return mesh(scene, gSphere(), mat, null, [r, r, r]); }
       var ring = ball(0.016, M.steel), cable = stick(scene, 0.0035, M.plate, 8), ends = [0, 1].map(function () { return { fist: stick(scene, GRIP.r, M.rubber, 14), strand: stick(scene, 0.0125, M.rubber, 14), knob: ball(0.022, M.rubber), bend: ball(0.0145, M.rubber) }; });
       return function (K, pul) {
-        var c = mid(K.gripL.p, K.gripR.p), r = add(c, mul(norm(sub(pul, c)), l));
+        var c = mid(K.gripL.p, K.gripR.p), to = norm(sub(pul, c)), t = l, r;
+        function out(G, i) { return mul(G.x, o.side ? (i ? o.side : -o.side) : dot(G.x, sub(pul, G.p)) > 0 ? 1 : -1); }
+        if (o.long) { r = sub(add(K.gripL.p, mul(out(K.gripL, 0), 0.055)), c); t = dot(r, to); t += Math.sqrt(Math.max(0.0004, o.long * o.long - dot(r, r) + t * t)); }
+        r = add(c, mul(to, t));
         [K.gripL, K.gripR].forEach(function (G, i) {
-          var x = mul(G.x, dot(G.x, sub(pul, G.p)) > 0 ? 1 : -1), a = sub(G.p, mul(x, 0.062)), b = add(G.p, mul(x, 0.055)), o = ends[i];
-          aim(o.fist, a, b); aim(o.strand, b, r); o.knob.position.set(a[0], a[1], a[2]); o.bend.position.set(b[0], b[1], b[2]);
+          var x = out(G, i), a = sub(G.p, mul(x, 0.062)), b = add(G.p, mul(x, 0.055)), e = ends[i];
+          aim(e.fist, a, b); aim(e.strand, b, r); e.knob.position.set(a[0], a[1], a[2]); e.bend.position.set(b[0], b[1], b[2]);
         });
         aim(cable, r, pul); ring.position.set(r[0], r[1], r[2]);
       };
@@ -4240,6 +4274,626 @@
           var b = ezBar(M); scene.add(b); return function (K) { placeBar(b, K); };
         }
       });
+    };
+
+    /* the wrist of an arm that points along dir with the elbow bent by el degrees: the arm folds evenly, without a jerk where it was straight */
+    function bentTo(S, dir, el) { return add(S, mul(norm(dir), Math.sqrt(B.ua * B.ua + B.fa * B.fa + 2 * B.ua * B.fa * Math.cos(el * DEG)))); }
+    /* upper arm along d, forearm along f (world directions) */
+    function armAlong(P, d, f, pron) { d = norm(d); f = norm(f); return fkArm(P, d, Math.acos(clamp(dot(d, f), -1, 1)) / DEG, pron, f); }
+    function onChest(K, v) { return add(K.thorax.p, qrot(K.thorax.q, v)); }
+    var FREE = { dir: [0.17, -1, 0.05], bend: [0, 0, 1], el: 14, pron: 90, curl: 0.35 };      // an arm that just hangs beside the body
+
+    /* ── second audit: corrected takes on the rest of the original demos ── */
+
+    /* standing curls: the upper arm hangs a little in front of the body and stays there. The weight starts in front of the thighs instead of in them, and only the forearm moves.
+       a, b: the upper arm at the start and the end (x = outward), to: how far the forearm turns, from 0 = straight down, side: how far it points outward at the start and the end
+       (the same number twice keeps both hands in place on a bar), pron: 0 = palms up, 90 = neutral, 180 = palms down */
+    function curlFrom(id, o) {
+      var m = MOVES[id](), base = m.k0, from = Math.atan2(o.a[2], -o.a[1]) / DEG + 5;
+      m.at = function (u) {
+        var d = norm(lerp(o.a, o.b, u)), t = mixn(from, o.to || 162, u) * DEG, x = mixn(o.side[0], o.side[1], u), k = Math.sqrt(1 - x * x), f = [x, -k * Math.cos(t), k * Math.sin(t)];
+        return extend(base, { arms: { dir: d, bend: f, el: Math.acos(clamp(dot(d, f), -1, 1)) / DEG, pron: o.pron, grip: GRIP } });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = extend(m.heat, { h: ["delts", "abs", "glutes"] });
+      if (o.build) m.build = o.build;
+      return m;
+    }
+    /* a straight bar on a low pulley */
+    function lowBar(scene, M) { var tw = tower(scene, M, 0, 0.95, Math.PI, 0.16), b = strBar(M, 0.6); scene.add(b); return function (K) { placeBar(b, K); tw.run(mid(K.gripL.p, K.gripR.p)); }; }
+    /* a rope on a low pulley, held thumbs up: the strands leave each fist on the little-finger side */
+    function lowRope(scene, M) { var tw = tower(scene, M, 0, 0.95, Math.PI, 0.16), rope = ropeEnds(scene, M, 0.30, { side: -1, long: 0.27 }); return function (K) { rope(K, tw.pul); }; }
+    /* an EZ bar: the hands sit on the sloping parts, EZ degrees off the line of the bar */
+    var EZ = 22;
+    function ezCurlBar(scene, M) {
+      var g = new T.Group(), t = Math.tan(EZ * DEG), y1 = -0.08 * t, y2 = y1 + 0.14 * t, pts = [[0, 0], [0.045, 0], [0.125, y1], [0.265, y2], [0.305, 0], [0.41, 0]];
+      [1, -1].forEach(function (s) {
+        for (var i = 1; i < pts.length; i++) {
+          aim(stick(g, 0.0145, M.steel, 16), [s * pts[i - 1][0], pts[i - 1][1], 0], [s * pts[i][0], pts[i][1], 0]);
+          mesh(g, gSphere(), M.steel, [s * pts[i][0], pts[i][1], 0], [0.0145, 0.0145, 0.0145]);
+        }
+        mesh(g, gCyl(0.09, 0.09, 0.04, 28), M.plate, [s * 0.35, 0, 0], null, [0, 0, Math.PI / 2]);
+        mesh(g, gCyl(0.024, 0.024, 0.03, 16), M.steel, [s * 0.315, 0, 0], null, [0, 0, Math.PI / 2]);
+      });
+      scene.add(g);
+      return function (K) {
+        var d = sub(K.gripL.p, K.gripR.p), x = norm(d), h = mul(K.gripL.x, dot(K.gripL.x, x) < 0 ? -1 : 1), y = norm(perp(h, x)), z = cross(x, y), q = qbasis(x, y, z);
+        var c = sub(mid(K.gripL.p, K.gripR.p), mul(y, y1 + (len(d) / 2 - 0.125) * t)); g.position.set(c[0], c[1], c[2]); g.quaternion.set(q[0], q[1], q[2], q[3]);
+      };
+    }
+    /* a band handle: a grip in the fist, a strap round the back of the hand to a ring, and the band from the ring to the point where it is fixed */
+    function strapHandle(scene, M, cable) {
+      var h = stick(scene, 0.0165, M.rubber, 12), a = stick(scene, 0.006, M.rubber, 8), b = stick(scene, 0.006, M.rubber, 8), t = cable ? stick(scene, 0.0035, M.plate, 8) : stick(scene, 0.009, bandMat(), 8), ring = mesh(scene, gSphere(), M.steel, null, [0.0115, 0.0115, 0.0115]);
+      return function (G, to) {
+        var p = sub(G.p, mul(G.x, 0.06)), q = add(G.p, mul(G.x, 0.06)), r = add(G.p, mul(norm(sub(to, G.p)), 0.115));
+        var v = sub(r, sub(sub(G.p, mul(G.y, GRIP.y)), mul(G.z, GRIP.z))), need = 0.062 * smooth((0.07 - dot(v, G.y)) / 0.07);      // next to the wrist the ring keeps off the forearm
+        r = sub(r, mul(G.z, Math.max(0, need + dot(v, G.z))));
+        aim(h, p, q); aim(a, p, r); aim(b, q, r); aim(t, r, to); ring.position.set(r[0], r[1], r[2]);
+      };
+    }
+    /* a band under both feet: it comes up outside each foot to a handle in each hand */
+    function bandStand(scene, M) {
+      var p = [0.178, 0.012, 0.05], r = [-p[0], p[1], p[2]], a = strapHandle(scene, M), b = strapHandle(scene, M);
+      aim(stick(scene, 0.009, bandMat(), 8), p, r); return function (K) { a(K.gripL, p); b(K.gripR, r); };
+    }
+
+    MOVES.straight_bar_cable_curl = function () { return curlFrom("cable_curl", { pron: 0, a: [0.03, -1, 0.29], b: [0.03, -1, 0.35], side: [0.028, 0.028], build: lowBar }); };
+    MOVES.barbell_curl = function () { return curlFrom("cable_curl~0", { pron: 0, a: [0.03, -1, 0.27], b: [0.03, -1, 0.35], side: [0.028, 0.028] }); };
+    MOVES.band_curl = function () { return curlFrom("cable_curl~2", { pron: 0, a: [0.05, -1, 0.28], b: [0.03, -1, 0.34], side: [0.05, 0], build: bandStand }); };
+    MOVES.ez_bar_curl = function () { return curlFrom("incline_db_curl~2", { pron: EZ, a: [0.03, -1, 0.28], b: [0.03, -1, 0.35], side: [0.028, 0.028], build: ezCurlBar }); };
+    MOVES.standing_db_curl = function () { return curlFrom("incline_db_curl~1", { pron: 0, a: [0.06, -1, 0.285], b: [0.04, -1, 0.35], side: [0.05, 0] }); };
+    MOVES.cable_overhand_curl = function () { return curlFrom("cable_reverse_curl", { pron: 180, a: [0.02, -1, 0.32], b: [0.02, -1, 0.35], side: [0.019, 0.019], to: 157, build: lowBar }); };
+    MOVES.ez_reverse_curl = function () { return curlFrom("cable_reverse_curl~0", { pron: 180 - EZ, a: [0.03, -1, 0.33], b: [0.03, -1, 0.35], side: [0.028, 0.028], to: 157, build: ezCurlBar }); };
+    MOVES.db_reverse_curl = function () { return curlFrom("cable_reverse_curl~1", { pron: 180, a: [0.07, -1, 0.39], b: [0.05, -1, 0.38], side: [0.07, 0], to: 157 }); };
+    MOVES.rope_hammer_curl = function () { return curlFrom("hammer_curl~0", { pron: 90, a: [-0.03, -1, 0.36], b: [0.05, -1, 0.36], side: [-0.04, 0.03], to: 159, build: lowRope }); };
+    MOVES.db_hammer_curl = function () { return curlFrom("hammer_curl", { pron: 90, a: [0.13, -1, 0.15], b: [0.06, -1, 0.30], side: [0.13, 0], to: 158 }); };
+    MOVES.band_hammer_curl = function () { return curlFrom("hammer_curl~2", { pron: 90, a: [0.10, -1, 0.22], b: [0.06, -1, 0.32], side: [0.10, 0], to: 160, build: bandStand }); };
+    /* one arm at a time: the palm starts by the thigh and turns up on the way, the other arm waits with its dumbbell */
+    MOVES.one_arm_db_curl = function () {
+      var m = MOVES.standing_db_curl(), h = MOVES.db_hammer_curl(), rest = h.k0.arms;
+      m.at = function (u) { var p = h.at(u); return extend(p, { armL: extend(p.arms, { pron: 90 * (1 - smooth(u * 1.7)) }), armR: rest }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      cue(m, "grip", "Start with the palm facing your thigh and turn it up as you lift, wrist straight", ["gripL"]);
+      cue(m, "elbow", "Elbow pinned to your ribs, it never drifts forward", ["elbowL"]);
+      cue(m, "front", "Lower for 2 seconds all the way to a straight arm, then curl the other arm", ["gripL"]);
+      return m;
+    };
+
+    /* pushdown: the elbows stay at one spot in front of the ribs, the bar goes from chest height to just in front of the thighs */
+    MOVES.bar_pushdown = function () {
+      var m = MOVES.cable_pushdown(), base = hinge([0, 0.94, -0.035], 7), a = 11.5 * DEG, d = [0.03, -Math.cos(a), Math.sin(a)];
+      m.at = function (u) { var t = mixn(116, 17, u) * DEG, f = [0.03, -Math.cos(t), Math.sin(t)]; return extend(base, { arms: fkArm(base, d, Math.acos(dot(norm(d), norm(f))) / DEG, 180, f) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["triceps"], s: ["forearms"], h: ["abs", "lats", "delts"] };
+      m.build = function (scene, M) { var tw = tower(scene, M, 0, 0.65, Math.PI, 2.0), b = strBar(M, 0.6); scene.add(b); return function (K) { placeBar(b, K); tw.run(mid(K.gripL.p, K.gripR.p)); }; };
+      return m;
+    };
+    /* shrugs: straight arms, the shoulders travel from hanging low to as high as they go */
+    function shrug(id, arms, build) {
+      var m = MOVES[id]();
+      function key(up) { return extend(standing({ sh: [0, up] }), { arms: arms }); }
+      m.k0 = key(-0.025); m.k1 = key(0.035);
+      m.heat = { p: ["traps"], s: [], h: ["forearms", "abs", "lowback", "glutes"] };
+      if (build) m.build = build;
+      return m;
+    }
+    function inFront(x, z) { return overhand(standing(), [x, -1, z], 3); }
+    MOVES.bar_shrug = function () { return shrug("barbell_shrug", inFront(0.07, 0.30)); };
+    MOVES.db_shrug = function () { return shrug("barbell_shrug~0", sideHang(standing(), 0.13).arms); };
+    MOVES.smith_shrug = function () {
+      var m = shrug("barbell_shrug~1", inFront(0.07, 0.30)), z = solve(m.k0).gripL.p[2];                // the rails stand exactly in line with the bar
+      m.build = function (scene, M) { var b = barbell(M); scene.add(b); smithPosts(scene, M, z); return function (K) { placeBar(b, K); }; };
+      return m;
+    };
+    MOVES.cable_shrug = function () {
+      return shrug("barbell_shrug~2", inFront(0.04, 0.32), function (scene, M) { var tw = tower(scene, M, 0, 0.95, Math.PI, 0.16), b = strBar(M, 0.64); scene.add(b); return function (K) { placeBar(b, K); tw.run(mid(K.gripL.p, K.gripR.p)); }; });
+    };
+    /* back squat: the bar lies on top of the upper back and stays over the middle of the feet, the thighs reach parallel. BAR: where it rests, in the chest's frame */
+    MOVES.barbell_back_squat = function () {
+      var m = MOVES["leg_press~1"](), base = extend(m.k0, { sh: [-0.01, 0.01], arms: { dir: [0.1, -1, 0], bend: [0, 0, 1], el: 8 } }), BAR = [0.36, 0.312, -0.111];
+      delete base.armL; delete base.armR;
+      m.at = function (u) {
+        var lean = mixn(9, 43, 1 - Math.pow(1 - u, 1.6)), a = lean * DEG, z = mixn(-0.02, 0.02, u) - (0.582 * Math.sin(a) - 0.126 * Math.cos(a)), T0;
+        var p = extend(base, { root: { p: [0, mixn(0.944, 0.498, Math.pow(u, 1.35)), z], r: [lean, 0, 0] }, neck: [-lean * 0.35, 0, 0], head: [-lean * 0.2, 0, 0] });
+        T0 = solve(p).thorax;
+        return onBar(p, add(T0.p, qrot(T0.q, BAR)), 1, qrot(T0.q, [0.3, -1, 0.25]));
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["quads", "glutes"], s: ["hams"], h: ["abs", "lowback"] };
+      return m;
+    };
+
+    /* leg extension and seated leg curl: the thighs stay on the seat, the knees stay in line with the pivot and only the shins swing, on one arc with the lever.
+       a, b: angle of the shins at the start and the end, 0 = straight down, 90 = straight out in front. toe: how far the feet point, curl: the roller lies behind the legs */
+    function kneeMachine(id, o) {
+      var m = MOVES[id](), SY = 0.46, X = -0.27, kn, seat = 0.42;
+      var base = { root: { p: [0, SY + 0.098, -0.02], r: [-6, 0, 0] }, lumbar: [-3, 0, 0], thorax: [-2, 0, 0], neck: [6, 0, 0], head: [4, 0, 0], sh: [0, 0],
+        arms: { g: [0.275, 0.47, 0.03], fwd: [0, -1, 0.1], pn: [-1, 0, 0], pole: [0.5, 0.1, -1], grip: GRIP }, legs: { f: [0.12, 0.42], yaw: 0, pole: [0, 1, 0.2] } };
+      kn = add(solve(base).J.hipL, mul(norm([0.045, -0.02, 1]), B.th));
+      m.at = function (u) {
+        var t = mixn(o.a, o.b, u) * DEG, e = o.toe * DEG, d = [0, -Math.cos(t), Math.sin(t)], f = [0, Math.sin(t), Math.cos(t)];      // d: down the shin, f: out of its front
+        return straightWrists(extend(base, { legs: { a: add(kn, mul(d, B.sh)), fdir: add([0.1, 0, 0], add(mul(f, Math.cos(e)), mul(d, Math.sin(e)))), up: add(mul(d, -Math.cos(e)), mul(f, Math.sin(e))), pole: [0, 1, 0.2] } }), "arms");
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.build = function (scene, M) {
+        var g = new T.Group(); scene.add(g);
+        mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, 0.24]); mesh(g, gBox(0.07, 0.045, 1.0), M.frame, [0, 0.022, -0.2]); mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, -0.7]);
+        mesh(g, gBox(0.07, SY - 0.09, 0.07), M.frame, [0, (SY - 0.09) / 2 + 0.02, 0.02]);
+        mesh(g, gPad(0.40, 0.07, seat, 0.022), M.pad, [0, SY - 0.035, seat / 2 - 0.13]); mesh(g, gPad(0.34, 0.07, 0.7, 0.022), M.pad, [0, SY + 0.40, -0.25], null, [Math.PI / 2 - 0.12, 0, 0]);
+        mesh(g, gBox(0.09, 1.2, 0.09), M.frame, [0, 0.6, -0.35]); mesh(g, gBox(0.3, 0.9, 0.16), M.stack, [0, 0.5, -0.6]);
+        [1, -1].forEach(function (s) { mesh(g, gCyl(0.0165, 0.0165, 0.18, 16), M.rubber, [s * 0.275, 0.47, 0.03], null, [Math.PI / 2, 0, 0]); [0.105, -0.045].forEach(function (z) { aim(stick(g, 0.012, M.steel), [s * 0.275, 0.47, z], [s * 0.17, SY - 0.05, z]); }); });
+        mesh(g, gBox(0.05, kn[1] - 0.02, 0.05), M.frame, [X - 0.07, (kn[1] - 0.02) / 2 + 0.02, kn[2]]); mesh(g, gCyl(0.045, 0.045, 0.13, 18), M.steel, [X - 0.03, kn[1], kn[2]], null, [0, 0, Math.PI / 2]); mesh(g, gBox(0.05, 0.045, kn[2] + 0.75), M.frame, [X - 0.07, 0.022, (kn[2] - 0.65) / 2]);
+        if (o.curl) {                                                // the pad that holds the thighs down
+          var y = kn[1] + 0.142; mesh(g, gCyl(0.05, 0.05, 0.36, 20), M.pad, [0, y, 0.24], null, [0, 0, Math.PI / 2]); aim(stick(g, 0.014, M.steel), [X - 0.07, y, 0.24], [0.2, y, 0.24]); aim(stick(g, 0.02, M.frame), [X - 0.07, y, 0.24], [X - 0.07, kn[1], kn[2]]);
+        }
+        var roll = mesh(g, gCyl(0.045, 0.045, 0.36, 20), M.pad, null, null, [0, 0, Math.PI / 2]), axle = stick(g, 0.014, M.steel), arm = stick(g, 0.022, M.frame);
+        return function (K) {
+          var a = K.J.ankleL, k = K.J.kneeL, d = norm([0, a[1] - k[1], a[2] - k[2]]), p = add(add([0, a[1], a[2]], mul(d, -0.085)), mul([0, d[2], -d[1]], o.curl ? -0.088 : 0.086));
+          roll.position.set(p[0], p[1], p[2]); aim(axle, [X, p[1], p[2]], [0.2, p[1], p[2]]); aim(arm, [X, kn[1], kn[2]], [X, p[1], p[2]]);
+        };
+      };
+      return m;
+    }
+    MOVES.seated_leg_extension = function () { var m = kneeMachine("leg_extension", { a: 0, b: 86, toe: 12 }); m.heat = { p: ["quads"], s: [], h: ["abs", "glutes"] }; return m; };
+    MOVES.seated_leg_curl = function () { var m = kneeMachine("leg_curl~0", { a: 80, b: -18, toe: -8, curl: true }); m.heat = { p: ["hams"], s: ["calves"], h: ["abs", "lowback"] }; return m; };
+
+    /* face pull: the elbows stay at shoulder height and travel straight out to the sides while the hands come back beside the ears. The rope keeps its length, so the ring stops in front of the face */
+    MOVES.rope_face_pull = function () {
+      var m = MOVES["machine_reverse_fly~2"](), base = standing(), S = solve(base).J.shoulderL, a = norm([-0.17, 0.12, 0.97]), b = norm(sub([0.285, 1.57, 0.02], S));
+      m.at = function (u) { return extend(base, { arms: { w: bentTo(S, slerp(a, b, u), mixn(10, 143, u)), pole: add(lerp([1, 0.12, 0], [1, -0.02, -0.35], u), [0, -2.8 * u * (1 - u), 0]), pron: 0, grip: GRIP } }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      cue(m, "elbow", "Elbows high and wide, at shoulder height from start to finish", ["elbowL", "elbowR"]);
+      m.heat = { p: ["delts"], s: ["back", "traps"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) { var tw = tower(scene, M, 0, 1.30, Math.PI, 1.60), rope = ropeEnds(scene, M, 0.3, { side: -1, long: 0.28 }); return function (K) { rope(K, tw.pul); }; };
+      return m;
+    };
+
+    /* kickback: the upper arms stay level beside the body, only the forearms swing back. The dumbbells pass outside the hips */
+    MOVES.db_kickback = function () {
+      var m = MOVES["cable_pushdown~1"](), base = hinge([0, 0.865, -0.26], 60), d = norm([0.13, -0.16, -0.97]);
+      m.at = function (u) { var t = mixn(-6, 78, u) * DEG, f = norm([0.15, -Math.cos(t), -Math.sin(t)]); return extend(base, { arms: fkArm(base, d, Math.acos(dot(d, f)) / DEG, 90, f) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["triceps"], s: [], h: ["abs", "lats", "delts", "lowback"] };
+      return m;
+    };
+
+    /* lateral raise machine: the levers turn round the shoulder joints behind the back pad, an axle carries each pad along the outside of the forearm */
+    MOVES.lateral_raise_machine = function () {
+      var m = MOVES["cable_side_raise~1"](), base = extend(m.k0, { arms: null }), S, OFF = 0.082, HUB = -0.42;
+      m.at = function (u) { var t = mixn(9, 90, u) * DEG; return extend(base, { arms: { dir: [Math.sin(t), -Math.cos(t), 0], bend: [0, 0, 1], el: 90, pron: 90, grip: GRIP } }); };
+      m.k0 = m.at(0); m.k1 = m.at(1); S = solve(m.k0).J.shoulderL;
+      m.heat = { p: ["delts"], s: ["traps"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(), SY = 0.47; scene.add(g);
+        mesh(g, gPad(0.40, 0.07, 0.42, 0.022), M.pad, [0, SY - 0.035, 0.12]); mesh(g, gBox(0.07, SY - 0.09, 0.07), M.frame, [0, (SY - 0.09) / 2 + 0.02, 0.12]);
+        mesh(g, gPad(0.34, 0.07, 0.66, 0.022), M.pad, [0, SY + 0.40, -0.22], null, [Math.PI / 2, 0, 0]);
+        mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, 0.24]); mesh(g, gBox(0.07, 0.045, 1.13), M.frame, [0, 0.022, -0.305]); mesh(g, gBox(0.8, 0.045, 0.07), M.frame, [0, 0.022, -0.85]);
+        mesh(g, gBox(0.09, 1.5, 0.09), M.frame, [0, 0.75, -0.55]); mesh(g, gBox(0.3, 0.9, 0.16), M.stack, [0, 0.5, -0.76]); mesh(g, gBox(0.52, 0.08, 0.06), M.frame, [0, S[1], -0.50]);
+        var arms = [1, -1].map(function (s) {
+          mesh(g, gCyl(0.045, 0.045, 0.09, 20), M.steel, [s * S[0], S[1], HUB - 0.03], null, [Math.PI / 2, 0, 0]);
+          return { hub: [s * S[0], S[1], HUB], arm: stick(g, 0.024, M.frame), axle: stick(g, 0.016, M.steel), pad: stick(g, 0.042, M.pad, 18), h: stick(g, 0.0165, M.rubber, 16), a: stick(g, 0.012, M.steel), b: stick(g, 0.012, M.steel) };
+        });
+        return function (K) {
+          [["L", 1], ["R", -1]].forEach(function (p, i) {
+            var A = arms[i], G = K["grip" + p[0]], E = K.J["elbow" + p[0]], d = norm(sub(E, K.J["shoulder" + p[0]])), n = [-d[1] * p[1], d[0] * p[1], 0], q = add(E, mul(n, OFF));      // n: away from the body, across the arm
+            var z0 = [q[0], q[1], HUB], z1 = [q[0], q[1], E[2] + 0.41], lo = add(G.p, mul(d, 0.075)), hi = sub(G.p, mul(d, 0.06));
+            aim(A.arm, A.hub, z0); aim(A.axle, z0, z1); aim(A.pad, [q[0], q[1], E[2] - 0.02], [q[0], q[1], E[2] + 0.24]); aim(A.h, hi, lo); aim(A.a, z1, [lo[0], lo[1], z1[2]]); aim(A.b, [lo[0], lo[1], z1[2]], lo);
+          });
+        };
+      };
+      return m;
+    };
+
+    /* cable rear delt fly: the towers stand in front, so the crossed cables run in front of the chest and the arms. One arm passes above the other */
+    MOVES.cable_rear_fly = function () {
+      var m = MOVES["machine_reverse_fly~1"](), base = standing();
+      m.at = function (u) {
+        var t = mixn(-18, 98, u) * DEG, e = 0.125 * (1 - smooth(u * 1.6));
+        function arm(y) { return { dir: [Math.sin(t), y, Math.cos(t)], bend: [-Math.cos(t), 0, Math.sin(t)], el: 22, pron: 90, grip: GRIP }; }
+        return extend(base, { armL: arm(e), armR: arm(-e) });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["delts"], s: ["back", "traps"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) {
+        var tl = tower(scene, M, 0.98, 0.80, -Math.PI / 2 - 0.4, 1.45), tr = tower(scene, M, -0.98, 0.80, Math.PI / 2 + 0.4, 1.45), h = [0, 1].map(function () { return [stick(scene, 0.0145, M.rubber, 14), mesh(scene, gSphere(), M.rubber, null, [0.024, 0.024, 0.024])]; });
+        return function (K) {                                        // each hand holds the end of the cable from the other side, the stopper ball on the little-finger side
+          [[K.gripL, 1, tr], [K.gripR, -1, tl]].forEach(function (c, i) { var x = mul(c[0].x, c[1]), a = add(c[0].p, mul(x, 0.06)), b = sub(c[0].p, mul(x, 0.055)); aim(h[i][0], a, b); h[i][1].position.set(a[0], a[1], a[2]); c[2].run(b); });
+        };
+      };
+      return m;
+    };
+
+    /* band seated row: sitting on the floor, the band runs round the soles of both feet */
+    MOVES.band_seated_row = function () {
+      var m = MOVES["seated_row~2"](), F = [0.09, 0.082, 0.745], loop = [0.15, 0.135, F[2] + 0.09];
+      function sit(u) {
+        var lean = mixn(9, -5, u);
+        return { root: { p: [0, 0.122, -0.10], r: [lean, 0, 0] }, lumbar: [-2, 0, 0], thorax: [-2, 0, 0], neck: [4 - lean * 0.4, 0, 0], head: [2, 0, 0], sh: [mixn(0.028, -0.02, u), 0], arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 },
+          legs: { a: F, fdir: [0.05, 1, 0.08], up: [0, 0.08, -1], pole: [0.05, 1, 0.2] } };
+      }
+      var a = bentTo(solve(sit(0)).J.shoulderL, [-0.04, -0.42, 0.9], 10), S1 = solve(sit(1)).J.shoulderL, b = add(add(S1, mul(norm([0.26, -0.62, -0.74]), B.ua)), mul(norm([-0.02, -0.2, 0.97]), B.fa));
+      m.at = function (u) { return extend(sit(u), { arms: { w: lerp(a, b, u * (0.4 + 0.6 * u)), pole: [0.34, -0.35, -1], pron: 90, grip: GRIP } }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.frame = { c: [0, 0.48, 0.22], r: 1.25 };
+      m.views = extend(m.views, { spine: [90, 4, 0.75, "back"], feet: [50, 14, 0.5, "feet"] });
+      cue(m, "feet", "Sit on the floor and loop the band around both feet, legs nearly straight with a soft knee bend", ["footL", "footR", "kneeL"]);
+      cue(m, "side", "Pull the handles to the sides of your waist and squeeze the shoulder blades", ["belly", "gripL"]);
+      m.heat = { p: ["lats", "back"], s: ["biceps", "traps"], h: ["abs", "lowback", "forearms"] };
+      m.build = function (scene, M) {
+        scene.add(floorMat(M, 0.9, 1.9, 0.25)); aim(stick(scene, 0.009, bandMat(), 8), loop, [-loop[0], loop[1], loop[2]]);
+        var l = strapHandle(scene, M), r = strapHandle(scene, M); return function (K) { l(K.gripL, loop); r(K.gripR, [-loop[0], loop[1], loop[2]]); };
+      };
+      return m;
+    };
+
+    /* pulldowns: the body holds still, the hands come straight down from a full stretch overhead, the shoulders come down with them, wrists stay straight.
+       base: the seated or kneeling body, top: where the straight arms point, low: where the hands end (chest frame), pn: which way the palms face, p0, p1: where the elbows point at the start and the end */
+    function pullFrom(m, base, o) {
+      function body(u) { return extend(base, { sh: [mixn(0.004, -0.012, u), mixn(0.026, -0.014, u)] }); }
+      var f = norm(o.top), a = reachTo(solve(body(0)).J.shoulderL, f, LOCK, f, o.pn), b = onChest(solve(body(1)), o.low);
+      m.at = function (u) {
+        u = u * (0.4 + 0.6 * u);                                     // the elbows unlock gently
+        var p = body(u), g = lerp(a, b, u), pole = lerp(o.p0, o.p1, u), hand = { g: g, fwd: [0, 1, 0], pn: o.pn, pole: pole, grip: GRIP };
+        if (o.one) return straightWrists(extend(p, { armL: hand }), "armL");
+        return o.bar ? onBar(p, g, o.bar, pole) : straightWrists(extend(p, { arms: hand }), "arms");
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      return m;
+    }
+    function kneeling(lean) {                                        // hips over the knees, shins and the tops of the feet on the floor
+      return { root: { p: [0, 0.502, 0], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.5, 0, 0], head: [0, 0, 0], sh: [0, 0], arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 },
+        legs: { a: [0.12, 0.075, -0.43], fdir: [0, -0.12, -1], up: [0, -1, 0.12], pole: [0, -0.4, 1] } };
+    }
+    MOVES.lat_pulldown = function () {
+      var m = pullFrom(MOVES.wide_pulldown(), seated(0.47, -10), { top: [0.36, 1, 0.24], low: [0.42, 0.20, 0.155], bar: 1, pn: [0, 0, 1], p0: [0.3, -0.6, -0.4], p1: [0.5, -1, -0.1] });
+      m.heat = { p: ["lats"], s: ["biceps", "back", "traps"], h: ["abs", "forearms", "quads"] };
+      return m;
+    };
+    MOVES.underhand_pulldown = function () {
+      var m = pullFrom(MOVES["close_pulldown~1"](), seated(0.47, -10), { top: [0.02, 1, 0.24], low: [0.23, 0.20, 0.175], bar: -1, pn: [0, 0, -1], p0: [0.2, -0.6, 0.6], p1: [0.5, -1, 0.1] });
+      m.heat = { p: ["lats"], s: ["biceps", "back"], h: ["abs", "forearms", "quads"] };
+      return m;
+    };
+    MOVES.v_bar_pulldown = function () {
+      var m = MOVES.close_pulldown();
+      pullFrom(m, seated(0.47, -14), { top: [-0.23, 1, 0.30], low: [0.05, 0.20, 0.235], pn: [-1, 0, 0], p0: [0.5, -0.6, 0.6], p1: [0.95, -1, 0] });
+      m.heat = { p: ["lats"], s: ["biceps", "back"], h: ["abs", "forearms", "quads"] };
+      return m;
+    };
+    MOVES.band_lat_pulldown = function () {
+      var m = pullFrom(MOVES["wide_pulldown~2"](), kneeling(-8), { top: [0.22, 1, 0.22], low: [0.325, 0.245, 0.15], pn: [0, 0, 1], p0: [0.3, -0.6, -0.4], p1: [0.35, -1, 0] });
+      m.frame = { c: [0, 1.12, 0.05], r: 1.5 };
+      cue(m, "feet", "Kneel tall with the hips over the knees, the band anchored overhead and slightly in front", ["kneeL", "kneeR"]);
+      cue(m, "side", "Pull the handles down beside your upper chest and squeeze the lats", ["chest", "gripL"]);
+      cue(m, "front", "Let the handles rise for 2 seconds until the arms are straight", ["gripL", "gripR"]);
+      m.heat = { p: ["lats"], s: ["biceps", "back"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) {
+        scene.add(floorMat(M, 0.8, 1.2, -0.2));
+        mesh(scene, gBox(0.07, 2.3, 0.07), M.frame, [0, 1.15, 0.78]); mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, 0.78]); mesh(scene, gBox(0.07, 0.04, 0.5), M.frame, [0, 0.02, 0.92]); mesh(scene, gBox(0.07, 0.07, 0.56), M.frame, [0, 2.3, 0.53]);
+        aim(stick(scene, 0.018, M.steel, 14), [-0.2, 2.3, 0.26], [0.2, 2.3, 0.26]);
+        var l = strapHandle(scene, M), r = strapHandle(scene, M); return function (K) { l(K.gripL, [0.13, 2.275, 0.26]); r(K.gripR, [-0.13, 2.275, 0.26]); };
+      };
+      return m;
+    };
+    MOVES.kneeling_single_pulldown = function () {
+      var m = MOVES["close_pulldown~2"]();
+      pullFrom(m, extend(kneeling(-6), { armR: FREE }), { one: true, top: [0, 0.9, 0.42], low: [0.215, 0.215, 0.235], pn: [-1, 0, 0], p0: [0.3, -0.7, 0.5], p1: [0.12, -1, -0.12] });
+      m.frame = { c: [0, 1.0, 0.1], r: 1.45 };
+      m.heat = { p: ["lats"], s: ["biceps", "back"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) { scene.add(floorMat(M, 0.8, 1.2, -0.2)); var tw = tower(scene, M, 0.2, 0.72, Math.PI, 1.98), h = strapHandle(scene, M, true); return function (K) { h(K.gripL, tw.pul); }; };
+      return m;
+    };
+
+    /* one-arm curl facing away from the low pulley: the elbow stays behind the body, one foot in front of the other */
+    MOVES.bayesian_curl = function () {
+      var m = MOVES["incline_db_curl~0"](), base = standing({ root: { p: [0, 0.905, 0.05], r: [8, 0, 0] }, neck: [-4, 0, 0], legL: { a: [0.11, 0.08, -0.19], yaw: 8, pole: [0.1, 0, 1] }, legR: { a: [-0.11, 0.08, 0.22], yaw: 6, pole: [-0.05, 0, 1] }, armR: FREE });
+      m.at = function (u) {
+        var d = norm(lerp([0.13, -0.86, -0.50], [0.20, -0.93, -0.36], u)), t = mixn(-22, 116, u) * DEG;
+        return extend(base, { armL: armAlong(base, d, [0.07, -Math.cos(t), Math.sin(t)], 0) });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["biceps"], s: [], h: ["delts", "back", "forearms", "abs"] };
+      m.build = function (scene, M) { var tw = tower(scene, M, 0.24, -1.0, 0, 0.2), h = strapHandle(scene, M, true); return function (K) { h(K.gripL, tw.pul); }; };
+      return m;
+    };
+
+    /* pike push-up: an upside-down V. The feet and hands stay where they are, the body tips forward round the feet, the head comes down between the hands */
+    MOVES.pike_push_up = function () {
+      var m = MOVES["db_overhead_press~2"](), F = [0.09, 0.158, -0.62], W = F[2] + 0.94;
+      function body(u) {                                             // a: slope of the legs, t: slope of the back
+        var a = mixn(56, 37, u) * DEG, t = mixn(35.2, 41, u);
+        return { root: { p: [0, F[1] + 0.862 * Math.sin(a), F[2] + 0.862 * Math.cos(a)], r: [90 + t, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [mixn(4, 14, u), 0, 0], head: [mixn(2, 10, u), 0, 0], sh: [0, 0],
+          arms: { dir: [0.2, -1, 0], bend: [0, 0, 1], el: 8 }, legs: { a: F, fdir: [0, -0.75, 0.66], up: [0, 0.66, 0.75], toe: 42, pole: [0, -0.4, 1] } };
+      }
+      m.at = function (u) { return extend(body(u), { arms: { g: [0.25, 0.010, W + GRIP.y], fwd: [0.08, 0, 1], pn: [0, -1, 0], flat: true, curl: 0.02, spread: 0.7, pole: lerp([0.7, 0.5, -0.8], [0.55, 0.5, -1], u) } }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["delts"], s: ["triceps", "chest"], h: ["abs", "quads", "traps"] };
+      return m;
+    };
+
+    /* presses on a bench: straight arms at the top, wrists straight and forearms upright all the way, elbows out at an angle from the sides.
+       top, low: half the distance between the hands, touch: where the hands stop (chest frame), rail: the bar runs in rails and keeps its depth, p0, p1: where the elbows point */
+    function benchPress(m, deg, o) {
+      var base = benchBase(deg).base, K = solve(base), S = K.J.shoulderL, L = (B.ua + B.fa) * LOCK, b = onChest(K, [0, o.touch[0], o.touch[1]]), dz = o.rail ? b[2] - S[2] - GRIP.z : 0, lat = o.top - S[0];
+      var a = [o.top, S[1] + Math.sqrt(L * L - lat * lat - dz * dz) + GRIP.y + (o.rail ? 0 : 0.002), S[2] + dz + GRIP.z];
+      m.at = function (u) {
+        u = u * (0.4 + 0.6 * u);                                     // the elbows unlock gently
+        var g = lerp(a, b, u), pole = lerp(o.p0, o.p1, u); g[0] = mixn(o.low, o.top, o.db ? Math.pow(1 - u, 2.6) : 1 - u);      // dumbbells go straight up first and meet at the end
+        return o.db ? straightWrists(extend(base, { arms: { g: g, fwd: [0, 1, 0], pn: [0, 0, 1], pole: pole, grip: GRIP } }), "arms") : onBar(extend(base, {}), g, 1, pole);
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: m.heat.p, s: m.heat.s, h: ["back", "forearms", "abs"] };
+      if (o.rail) m.build = function (scene, M) {
+        scene.add(bench(M, deg, 0.5)); var bar = barbell(M); scene.add(bar); smithPosts(scene, M, b[2]);
+        return function (Ks) { placeBar(bar, Ks); };
+      };
+      return m;
+    }
+    MOVES.incline_bench_press = function () { return benchPress(MOVES.incline_press(), 38, { top: 0.36, low: 0.37, touch: [0.19, 0.152], p0: [1, -0.5, 0.62], p1: [1, -0.75, 0.25] }); };
+    MOVES.smith_incline_press = function () { return benchPress(MOVES["incline_press~1"](), 38, { top: 0.36, low: 0.36, touch: [0.19, 0.152], rail: true, p0: [1, -0.5, 0.62], p1: [1, -0.75, 0.25] }); };
+    MOVES.incline_dumbbell_press = function () { return benchPress(MOVES["incline_press~0"](), 38, { db: true, top: 0.135, low: 0.40, touch: [0.19, 0.13], p0: [1, -0.5, 0.62], p1: [1, -0.75, 0.25] }); };
+    MOVES.db_bench_press = function () { return benchPress(MOVES["push_up~1"](), 0, { db: true, top: 0.135, low: 0.40, touch: [0.105, 0.13], p0: [1, -0.6, 0.7], p1: [1, -0.6, 0.7] }); };
+
+    /* triceps moves with a still upper arm: only the forearms move. d: the upper arm, f(t): the forearm, t = its angle in the plane of the body, 0 = straight up, 90 = level, back over the head */
+    function backTo(t, x) { var c = Math.sqrt(1 - x * x); return [x, c * Math.cos(t * DEG), -c * Math.sin(t * DEG)]; }
+    function skullCrusher(m, deg, o) {
+      var base = extend(benchBase(deg).base, { sh: [-0.01, 0.01] }), d = norm([0, Math.cos(o.tilt * DEG), -Math.sin(o.tilt * DEG)]);
+      m.at = function (u) { return extend(base, { arms: armAlong(base, d, backTo(mixn(o.tilt + 10, o.to, u), -0.2), 180 - EZ) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["triceps"], s: ["forearms"], h: ["delts", "lats", "abs"] };
+      m.build = function (scene, M) { scene.add(bench(M, deg, 0.5)); return ezCurlBar(scene, M); };
+      return m;
+    }
+    MOVES.incline_skullcrusher = function () { return skullCrusher(MOVES.skullcrusher(), 38, { tilt: 4, to: 92 }); };
+    MOVES.ez_skullcrusher = function () { return skullCrusher(MOVES["skullcrusher~0"](), 0, { tilt: 12, to: 112 }); };
+
+    /* overhead extensions: the upper arms stay beside the head, elbows to the ceiling, the forearms fold down behind it */
+    function foldFully(m) { cue(m, "side", "Lower behind your head until your elbows are fully bent, then squeeze up to straight arms", ["elbowL", "gripL"]); }
+    function overheadArm(P, u, x, side, pron, to) { return armAlong(P, [x, 1, 0.05], backTo(mixn(7, to, u), side), pron); }
+    MOVES.one_arm_overhead_ext = function () {
+      var m = MOVES.overhead_ext(), base = standing({ shL: [0, 0.028], shR: [0, 0], armR: FREE });
+      m.at = function (u) { return extend(base, { armL: overheadArm(base, u, -0.06, -0.06, 165, 144) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      foldFully(m); m.heat = { p: ["triceps"], s: [], h: ["abs", "traps", "delts"] };
+      return m;
+    };
+    MOVES.rope_overhead_ext = function () {
+      var m = MOVES["overhead_ext~0"](), base = standing({ sh: [0, 0.028], root: { p: [0, 0.925, 0.02], r: [4, 0, 0] }, neck: [-2, 0, 0], legL: { a: [0.11, 0.08, -0.16], yaw: 8, pole: [0.1, 0, 1] }, legR: { a: [-0.11, 0.08, 0.16], yaw: 6, pole: [-0.05, 0, 1] } });
+      m.at = function (u) { return extend(base, { arms: overheadArm(base, u, -0.10, -0.17, 90, 136) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      foldFully(m); m.heat = { p: ["triceps"], s: [], h: ["abs", "traps", "delts"] };
+      m.build = function (scene, M) { var tw = tower(scene, M, 0, -1.05, 0, 0.70), rope = ropeEnds(scene, M, 0.3, { side: 1, long: 0.26 }); return function (K) { rope(K, tw.pul); }; };
+      return m;
+    };
+    MOVES.ez_overhead_ext = function () {
+      var m = MOVES["overhead_ext~2"](), base = standing({ sh: [0, 0.028], legL: { a: [0.11, 0.08, -0.10], yaw: 8, pole: [0.1, 0, 1] }, legR: { a: [-0.11, 0.08, 0.10], yaw: 6, pole: [-0.05, 0, 1] }, root: { p: [0, 0.938, 0], r: [0, 0, 0] } });
+      m.at = function (u) { return extend(base, { arms: overheadArm(base, u, -0.06, -0.14, 180 - EZ, 143) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      foldFully(m); m.heat = { p: ["triceps"], s: [], h: ["abs", "traps", "delts"] };
+      m.build = ezCurlBar;
+      return m;
+    };
+
+    /* two hands under one plate: the palms stay level, the handle hangs between the thumbs, so the dumbbell stays upright while the forearms fold down behind the head */
+    MOVES.two_hand_overhead_ext = function () {
+      var m = MOVES["overhead_ext~1"](), base = standing({ sh: [0, 0.028], legL: { a: [0.11, 0.08, -0.10], yaw: 8, pole: [0.1, 0, 1] }, legR: { a: [-0.11, 0.08, 0.10], yaw: 6, pole: [-0.05, 0, 1] }, root: { p: [0, 0.938, 0], r: [0, 0, 0] } });
+      var S = solve(base).J.shoulderL, f = norm([-0.55, 0, -0.84]), wx = 0.066 - f[0] * GRIP.y;
+      m.at = function (u) {
+        var E = add(S, mul(norm([mixn(-0.17, -0.08, u), 1, 0.05]), B.ua)), W = add(E, mul(backTo(mixn(5, 128, u), (wx - E[0]) / B.fa), B.fa));
+        return extend(base, { arms: { g: add(add(W, mul(f, GRIP.y)), [0, GRIP.z, 0]), fwd: f, pn: [0, 1, 0], flat: true, curl: 0.12, spread: 0.2, pole: sub(E, lerp(S, W, B.ua / (B.ua + B.fa))) } });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      cue(m, "grip", "Both palms flat under the top plate of one dumbbell, thumbs round the handle", ["gripL", "gripR"]);
+      foldFully(m); m.heat = { p: ["triceps"], s: [], h: ["abs", "traps", "delts"] };
+      m.build = function (scene, M) {
+        var d = dumbbell(M); d.scale.set(1.15, 1.15, 1.15); d.rotation.z = Math.PI / 2; scene.add(d);
+        return function (K) { var c = mid(K.gripL.p, K.gripR.p); d.position.set(c[0], c[1] - 0.073, c[2]); };
+      };
+      return m;
+    };
+
+    /* goblet squats: the dumbbell lies against the chest, its top plate on both palms, the fingers close round the front of it. Hips between the feet, knees out over the toes, elbows inside the knees */
+    function gobletSquat(id, heel) {
+      var m = MOVES[id](), hy = heel ? 0.05 : 0, tip = heel ? -0.25 : 0, BELL = [0, 0.10, 0.190];
+      m.at = function (u) {
+        var lean = mixn(3, heel ? 17 : 25, 1 - Math.pow(1 - u, 1.6)), p = {
+          root: { p: [0, mixn(0.935 + hy, heel ? 0.47 : 0.41, Math.pow(u, 1.25)), mixn(0, heel ? -0.13 : -0.19, 1 - Math.pow(1 - u, 1.5))], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0], sh: [0.01, 0],
+          arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 }, legs: { a: [0.20, 0.08 + hy, 0], fdir: [0.42, tip, 1], up: [0, 1, -tip], pole: [mixn(0.42, 0.72, u), 0.2, 1] } }, K = solve(p), q = K.thorax.q;
+        function hand(s) { return { g: onChest(K, [s * 0.068, BELL[1] + 0.067, BELL[2] + 0.034]), fwd: qrot(q, [s * -0.6, 0, 0.8]), pn: qrot(q, [0, 1, 0]), flat: true, curl: 0.3, spread: 0.12, pole: qrot(q, [s * 0.35, -1, 0.15]) }; }
+        return extend(p, { armL: hand(1), armR: hand(-1) });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["quads"], s: ["glutes"], h: ["abs", "back", "forearms"] };
+      m.build = function (scene, M) {
+        var d = dumbbell(M); d.scale.set(1.15, 1.15, 1.15); scene.add(d);
+        if (heel) [1, -1].forEach(function (s) { var g = mesh(scene, gBox(0.13, 0.05, 0.11), M.mat, [s * 0.192, 0.025, -0.02]); g.rotation.y = s * 0.4; });      // a wedge under each heel
+        return function (K) { var c = onChest(K, BELL), q = K.thorax.q, x = qrot(q, [0, 1, 0]), y = qrot(q, [0, 0, 1]), r = qbasis(x, y, cross(x, y)); d.position.set(c[0], c[1], c[2]); d.quaternion.set(r[0], r[1], r[2], r[3]); };
+      };
+      return m;
+    }
+    MOVES.db_goblet_squat = function () { return gobletSquat("leg_press~2", false); };
+    MOVES.heel_goblet_squat = function () { return gobletSquat("leg_extension~0", true); };
+
+    /* hanging knee raise: the pelvis tucks under and the lower back rounds, the knees finish above the hips. The body stays under the bar */
+    MOVES.hanging_knee_lift = function () {
+      var m = MOVES["cable_crunch~2"](), Y = 2.2;
+      m.at = function (u) {
+        var tuck = 30 * u, lean = mixn(1, 6, u), t = mixn(5, 110, u) * DEG, k = t - mixn(10, 108, u) * DEG, H;
+        var p = { root: { p: [0, 0, 0], r: [lean - tuck, 0, 0] }, lumbar: [tuck * 0.65, 0, 0], thorax: [tuck * 0.35, 0, 0], neck: [mixn(0, 6, u), 0, 0], head: [mixn(0, 4, u), 0, 0], sh: [0, 0.01], arms: { dir: [0.2, 1, 0], bend: [0, 0, 1], el: 8 } };
+        atShoulder(p, [0, Y - 0.6365, mixn(-0.02, -0.045, u)]);
+        H = solve(extend(p, { legs: { f: [0.1, 0], pole: [0, 0, 1] } })).J.hipL;
+        p.legs = { a: add(H, add(mul([-0.035, -Math.cos(t), Math.sin(t)], B.th), mul([0, -Math.cos(k), Math.sin(k)], B.sh))), fdir: [0, -0.9, 0.35], up: [0, 0.35, 0.9], pole: [0.02, Math.sin(t) + 0.2, Math.cos(t) + 1] };
+        return onBar(p, [0.25, Y, 0.02], 1, [0.4, -0.2, -1]);
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["abs"], s: [], h: ["forearms", "lats"] };
+      return m;
+    };
+
+    /* wall sit: the palms stay on the thighs all the way down, the thighs end level with the floor */
+    MOVES.wall_sit_hold = function () {
+      var m = MOVES["leg_extension~2"]();
+      m.at = function (u) {
+        var p = { root: { p: [0, mixn(0.82, 0.532, u), -0.12], r: [0, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], sh: [0, 0], arms: FREE, legs: { a: [0.14, 0.10, 0.32], fdir: [0.15, 0, 1], up: [0, 1, 0], pole: [0.1, 0.3, 1] } };
+        var J = solve(p).J, t = norm(sub(J.kneeL, J.hipL)), n = norm(perp([0, 1, 1], t));
+        return extend(p, { arms: { g: add(J.hipL, add(mul(t, mixn(0.22, 0.33, u)), add(mul(n, 0.115), [0.03, 0, 0]))), fwd: add(t, [-0.12, 0, 0]), pn: mul(n, -1), flat: true, curl: 0.1, spread: 0.3, pole: [0.7, -1, -0.7] } });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["quads"], s: ["glutes", "calves"], h: ["abs"] };
+      return m;
+    };
+
+    /* the whole foot rolls over the toe joint: the toes stay flat on the surface at height y, the joint at z, and only the heel moves. deg: heel up, below 0 = heel under the edge */
+    function tiptoe(x, y, z, deg) {
+      var t = deg * DEG, c = Math.cos(t), s = Math.sin(t);
+      return { a: [x, y + 0.028 + 0.052 * c + 0.118 * s, z + 0.052 * s - 0.118 * c], fdir: [0, -s, c], up: [0, c, s], pole: [0.05, 0.1, 1], toe: deg };
+    }
+    /* single-leg calf raise: the dumbbell and the resting leg rise with the body, the free hand steadies on the post */
+    MOVES.one_leg_calf_raise = function () {
+      var m = MOVES["calf_raise~1"]();
+      m.at = function (u) {
+        var L = tiptoe(0.12, 0.14, 0.125, mixn(-20, 50, u)), P = [0.05, L.a[1] + 0.85, L.a[2] - 0.02];
+        return extend(m.k0, { root: { p: P, r: [0, 0, 0] }, legL: L, legR: { a: add(P, [-0.09, -0.53, -0.24]), fdir: [0, -0.6, 0.8], up: [0, 0.8, 0.6], pole: [0, -0.2, 1] }, armL: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8, pron: 90, grip: GRIP },
+          armR: { g: [-0.28, 1.32, 0.396], fwd: [0.1, 1, 0], pn: [0, 0, 1], flat: true, curl: 0.05, spread: 0.3, pole: [-1, -1, -0.3] } });
+      };
+      var a = m.at(0), b = m.at(1); m.k0 = a; m.k1 = b;
+      m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs", "forearms"] };
+      return m;
+    };
+
+    /* chest-supported dumbbell row: the forearms hang straight down from start to finish, the elbows travel back and out at about 45° */
+    MOVES.incline_db_row = function () {
+      var m = MOVES["db_row~0"](), base = extend(m.k0, { armL: null, armR: null });
+      m.at = function (u) {
+        var p = extend(base, { sh: [mixn(0.022, -0.018, u), 0] });
+        return extend(p, { arms: armAlong(p, lerp([0.10, -1, 0.02], [0.60, -0.17, -0.76], u), lerp([0.10, -1, 0.07], [-0.12, -1, 0.05], u), 90) });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["lats", "back"], s: ["biceps", "traps"], h: ["forearms"] };
+      m.build = function (scene, M) {                                // a pad narrow enough for the arms to hang beside it, one beam between the feet
+        var a = 38 * DEG, t = [0, Math.sin(a), Math.cos(a)], n = [0, Math.cos(a), -Math.sin(a)], c = solve(m.k0).J.chest, z0 = c[2] - 0.45 * t[2], z1 = c[2] + 0.42 * t[2];
+        function under(z) { return c[1] - 0.10 + (z - c[2]) * Math.tan(a); }
+        slabAt(scene, M.pad, 0.27, 0.09, 0.75, add(add(c, mul(n, -0.05)), mul(t, -0.08)), n);
+        [z0 + 0.12, z1 - 0.10].forEach(function (z, i) { mesh(scene, gBox(0.07, under(z) - 0.02, 0.07), M.frame, [0, (under(z) - 0.02) / 2, z]); mesh(scene, gBox(i ? 0.6 : 0.16, 0.04, 0.07), M.frame, [0, 0.02, z]); });
+        mesh(scene, gBox(0.07, 0.04, z1 - z0), M.frame, [0, 0.02, (z0 + z1) / 2]);
+        return twoDB(M, scene);
+      };
+      return m;
+    };
+
+    /* one-arm band raise: both feet stand on the band, one end stays on the floor, the other goes up outside the leg to the working hand */
+    MOVES.one_arm_band_raise = function () {
+      var m = MOVES["cable_side_raise~2"](), base = standing({ armR: FREE }), a = fkArm(base, [0.15, -1, 0.10], 18, 90, [0, 0.1, 1]), b = fkArm(base, [1, 0, 0.2], 18, 90, [0, -0.25, 1]);
+      m.k0 = extend(base, { armL: a }); m.k1 = extend(base, { armL: b });
+      cue(m, "grip", "Hold one band handle, palm in, thumb wrapped, tension from the first inch", ["gripL"]);
+      cue(m, "elbow", "Lead with the elbow, a soft bend that stays fixed, wrist never above the elbow", ["elbowL"]);
+      cue(m, "front", "Raise to shoulder height and stop, the arm level with the floor", ["gripL"]);
+      m.heat = { p: ["delts"], s: ["traps"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) {
+        var p = [0.178, 0.012, 0.05], r = [-0.178, 0.012, 0.05], e = [-0.33, 0.012, 0.16], h = strapHandle(scene, M), rest = strapHandle(scene, M);
+        aim(stick(scene, 0.009, bandMat(), 8), p, r); rest({ p: add(e, [-0.10, 0.006, 0.07]), x: norm([0.57, 0, -0.82]), y: norm([-0.82, 0, -0.57]), z: [0, 1, 0] }, r);
+        return function (K) { h(K.gripL, p); };
+      };
+      return m;
+    };
+
+    /* flys with a band or a cable: the elbow keeps one soft bend, the hands meet at the midline in front of the chest */
+    function flyStance(lean) {
+      return standing({ root: { p: [0, 0.92, 0.02], r: [lean, 0, 0] }, neck: [-lean * 0.4, 0, 0], legL: { a: [0.11, 0.08, 0.22], fdir: [0.1, 0, 1], up: [0, 1, 0], pole: [0.1, 0.1, 1] }, legR: { a: [-0.11, 0.095, -0.24], fdir: [-0.1, -0.14, 1], up: [0, 1, 0.14], toe: 8, pole: [-0.1, 0.1, 1] } });
+    }
+    MOVES.band_fly = function () {
+      var m = MOVES["machine_fly~2"](), base = flyStance(4);
+      m.k0 = extend(base, { arms: fkArm(base, [1, -0.08, -0.04], 22, 0, [0, 0, 1]) }); m.k1 = extend(base, { arms: fkArm(base, [-0.02, -0.20, 0.97], 22, 0, [-1, 0, 0.05]) });
+      m.heat = { p: ["chest"], s: ["delts"], h: ["abs", "forearms", "back"] };
+      m.build = function (scene, M) {
+        [1, -1].forEach(function (s) { mesh(scene, gBox(0.08, 1.9, 0.08), M.frame, [s * 1.0, 0.95, -0.34]); mesh(scene, gBox(0.4, 0.04, 0.4), M.frame, [s * 1.0, 0.02, -0.34]); });
+        var l = strapHandle(scene, M), r = strapHandle(scene, M); return function (K) { l(K.gripL, [1.0, 1.34, -0.30]); r(K.gripR, [-1.0, 1.34, -0.30]); };
+      };
+      return m;
+    };
+    MOVES.one_arm_cable_fly = function () {
+      var m = MOVES["machine_fly~0"](), base = extend(flyStance(7), { armR: FREE });
+      m.k0 = extend(base, { armL: fkArm(base, [1, -0.10, 0.02], 22, 0, [0, 0, 1]) }); m.k1 = extend(base, { armL: fkArm(base, [-0.13, -0.20, 0.96], 22, 0, [-1, 0, 0.05]) });
+      m.heat = { p: ["chest"], s: ["delts"], h: ["abs", "forearms", "back"] };
+      m.build = function (scene, M) { var tw = tower(scene, M, 1.05, -0.10, -Math.PI / 2, 1.34), h = strapHandle(scene, M, true); return function (K) { h(K.gripL, tw.pul); }; };
+      return m;
+    };
+
+    /* bar dip: the hands stay on the bars, the forearms stay almost upright, and the body sinks until the upper arms are level with the floor */
+    MOVES.parallel_bar_dip = function () {
+      var m = MOVES["skullcrusher~2"](), G = [0.27, 1.12, 0.02], W = add(G, [GRIP.z, GRIP.y, 0]);
+      m.at = function (u) {
+        var t = mixn(2, 11, u) * DEG, a = mixn(2, 86, u) * DEG, dx = mixn(0.17, 0.30, u), k = Math.sqrt(1 - dx * dx), d = [dx, -k * Math.cos(a), -k * Math.sin(a)];      // d: the upper arm, from straight down to straight back
+        var fx = (W[0] - B.shW - B.ua * dx) / B.fa, n = Math.sqrt(1 - fx * fx), E = sub(W, mul([fx, -n * Math.cos(t), n * Math.sin(t)], B.fa)), S = sub(E, mul(d, B.ua)), lean = mixn(5, 21, u);
+        var p = { root: { p: [0, 0, 0], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.5, 0, 0], head: [-lean * 0.1, 0, 0], sh: [0, 0], arms: { g: G, fwd: [0, -1, 0], pn: [-1, 0, 0], pole: sub(E, lerp(S, W, B.ua / (B.ua + B.fa))), grip: GRIP } };
+        atShoulder(p, S);
+        p.legs = { a: add(p.root.p, [0.07, -0.47, -0.46]), fdir: [0, -0.8, -0.6], up: [0, -0.6, 0.8], pole: [0.1, -0.2, 1] };
+        return p;
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["triceps"], s: ["chest", "delts"], h: ["abs", "lats", "forearms"] };
+      return m;
+    };
+
+    /* kneeling cable crunch: the hips stay over the knees, the back rounds piece by piece, and the arms stay fixed to the chest with the fists beside the ears, wrists straight */
+    MOVES.kneeling_cable_crunch = function () {
+      var m = MOVES.cable_crunch(), d = norm([-0.03, -0.30, 0.95]), f = norm([-0.045, 0.30, -0.205]), el = Math.acos(dot(d, f)) / DEG;
+      m.at = function (u) {
+        return extend(kneeling(mixn(8, 17, u)), { lumbar: [mixn(4, 32, u), 0, 0], thorax: [mixn(4, 33, u), 0, 0], neck: [mixn(0, 10, u), 0, 0], head: [mixn(2, 8, u), 0, 0], arms: { dir: d, bend: f, el: el, pron: 90, grip: GRIP } });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["abs"], s: [], h: ["glutes", "quads", "forearms"] };
+      m.build = function (scene, M) { scene.add(floorMat(M, 0.8, 1.2, -0.2)); var tw = tower(scene, M, 0, -0.95, 0, 2.0), rope = ropeEnds(scene, M, 0.3, { side: 1, long: 0.40 }); return function (K) { rope(K, tw.pul); }; };
+      return m;
+    };
+
+    /* incline curl: the arms hang straight down a little outside the bench, so the dumbbells pass the hips and finish beside the shoulders */
+    MOVES.incline_bench_curl = function () {
+      var m = MOVES.incline_db_curl(), base = benchBase(45).base;
+      m.at = function (u) { var t = mixn(4, 140, u) * DEG, x = mixn(0.18, 0.24, u), k = Math.sqrt(1 - x * x); return extend(base, { arms: armAlong(base, [0.18, -1, 0], [x, -k * Math.cos(t), k * Math.sin(t)], 0) }); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["biceps"], s: ["forearms"], h: ["delts", "back"] };
+      return m;
+    };
+
+    /* fly machines: the levers turn on an axis right above the shoulders, so they keep their length all the way round. axisOf finds that axis from the path of the hand */
+    function axisOf(m, off) {
+      var a = top(0), b = top(0.5), c = top(1), d = 2 * (a[0] * (b[2] - c[2]) + b[0] * (c[2] - a[2]) + c[0] * (a[2] - b[2])), A = a[0] * a[0] + a[2] * a[2], Q = b[0] * b[0] + b[2] * b[2], C = c[0] * c[0] + c[2] * c[2];
+      function top(u) { var G = solve(poseAt(m, u)).gripL; return add(G.p, mul(G.x, (G.x[1] < 0 ? -1 : 1) * off)); }
+      var x = (A * (b[2] - c[2]) + Q * (c[2] - a[2]) + C * (a[2] - b[2])) / d, z = (A * (c[0] - b[0]) + Q * (a[0] - c[0]) + C * (b[0] - a[0])) / d;
+      return { x: x, z: z, r: len([a[0] - x, 0, a[2] - z]) };
+    }
+    MOVES.pec_deck_fly = function () {
+      var m = MOVES.machine_fly(), base = extend(m.k0, { shL: [-0.010, -0.005] }), hub;
+      m.at = function (u) { var a = mixn(-8, 88, u) * DEG; return extend(base, { armL: extend(fkArm(base, [Math.cos(a), -0.03, Math.sin(a)], 20, 0, [-Math.sin(a), 0, Math.cos(a)]), { grip: base.armL.grip }) }); };      // a level sweep: the handle keeps its height
+      m.k0 = m.at(0); m.k1 = m.at(1); hub = axisOf(m, 0.185);
+      m.heat = { p: ["chest"], s: ["delts"], h: ["abs", "back"] };
+      m.build = function (scene, M) { var swing = pecDeck(scene, M, 0.47, hub); return function (K) { swing(K, "L"); }; };
+      return m;
+    };
+
+    /* standing calf raise: the foot rolls over the toe joint on the edge of the platform, the shoulders stay under the pads */
+    MOVES.standing_calf_raise = function () {
+      var m = MOVES.calf_raise(), Z = 0.10;
+      m.at = function (u) {
+        var L = tiptoe(0.12, 0.14, 0.125, mixn(-20, 50, u)), t = Math.asin((Z - L.a[2]) / 1.35);
+        return straightWrists(extend(m.k0, { root: { p: [0, L.a[1] + 0.852 * Math.cos(t), L.a[2] + 0.852 * Math.sin(t)], r: [t / DEG, 0, 0] }, neck: [-t / DEG, 0, 0], legs: L,
+          arms: { g: [0.30, 1.08, 0.17], fwd: [0, -0.6, 0.8], pn: [0, -0.8, -0.6], pole: [0.35, -0.2, -1], grip: GRIP } }), "arms");
+      };
+      var a = m.at(0), b = m.at(1), ya = solve(a).J.shoulderL[1], yb = solve(b).J.shoulderL[1]; m.k0 = a; m.k1 = b;
+      m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs"] }; m.frame = { c: [0, 0.97, -0.05], r: 1.5 };
+      m.build = function (scene, M) {
+        var g = new T.Group(); scene.add(g);
+        mesh(g, gBox(0.8, 0.04, 1.2), M.frame, [0, 0.02, -0.1]); mesh(g, gBox(0.62, 0.10, 0.5), M.mat, [0, 0.09, 0.35]);
+        mesh(g, gBox(0.09, 1.95, 0.09), M.frame, [0, 0.99, -0.55]); mesh(g, gBox(0.3, 0.9, 0.16), M.stack, [0, 0.5, -0.75]);
+        [1, -1].forEach(function (s) { mesh(g, gBox(0.05, 0.05, 0.75), M.frame, [s * 0.40, 1.08, -0.18]); aim(stick(g, GRIP.r, M.rubber, 16), [s * 0.24, 1.08, 0.17], [s * 0.40, 1.08, 0.17]); }); mesh(g, gBox(0.85, 0.05, 0.05), M.frame, [0, 1.08, -0.55]);
+        var P = [0, (ya + yb) / 2 + 0.135, -0.55], yoke = mesh(g, gBox(0.44, 0.05, 0.08), M.frame), lev = stick(g, 0.025, M.frame), pads = [1, -1].map(function () { return mesh(g, gBox(0.15, 0.07, 0.2), M.pad); }), hub = mesh(g, gCyl(0.045, 0.045, 0.14, 18), M.steel, P, null, [0, 0, Math.PI / 2]);
+        return function (K) {
+          var y = K.J.shoulderL[1] + 0.135, z = P[2] + Math.sqrt(0.2809 - (y - P[1]) * (y - P[1]));      // the yoke turns round the post on a lever of 53 cm
+          yoke.position.set(0, y, z); aim(lev, P, [0, y, z]); pads.forEach(function (p, i) { p.position.set((i ? -1 : 1) * 0.165, y - 0.02, z + 0.12); });
+        };
+      };
+      return m;
     };
   })();
 

@@ -584,7 +584,7 @@
   Object.keys(NEW).forEach(function (id) { X[id].alt = X[id].alt.map(row); });
   [SIX, DUMB].forEach(function (days) { days.forEach(function (d) { d.ex.forEach(function (x) { if (Array.isArray(x) && x[1].alt) x[1].alt = x[1].alt.map(row); }); }); });
 
-  /* Corrected takes on the original 3D demos: full lock-outs, straight arms at the start, one arm where the exercise says one arm, bodies on the pads instead of in them.
+  /* Corrected takes on the original 3D demos: full lock-outs, straight arms at the start, straight wrists, one arm where the exercise says one arm, bodies on the pads instead of in them.
      All three plans use them (`demo: BETTER` below). The originals are still in gym3d.js: leave out a line here to get one back. */
   var BETTER = {
     "push_up": "classic_push_up", "push_up~0": "incline_push_up", "cable_pushdown~2": "close_push_up",
@@ -599,7 +599,21 @@
     "leg_press~0": "sled_hack_squat", "hip_thrust~0": "machine_hip_thrust", "leg_extension~1": "bulgarian_split_squat",
     "cable_side_raise": "cable_lateral_raise", "db_side_raise~0": "cable_lateral_raise", "hammer_curl~1": "cross_body_curl",
     "hip_thrust~2": "single_leg_hip_thrust", "db_rdl~2": "cable_pull_through", "leg_curl~1": "ball_leg_curl",
-    "hip_thrust~1": "floor_glute_bridge", "db_row~2": "bar_inverted_row", "wide_pulldown~0": "wide_pull_up", "close_pulldown~0": "close_chin_up"
+    "hip_thrust~1": "floor_glute_bridge", "db_row~2": "bar_inverted_row", "wide_pulldown~0": "wide_pull_up", "close_pulldown~0": "close_chin_up",
+    "cable_curl": "straight_bar_cable_curl", "cable_curl~0": "barbell_curl", "cable_curl~2": "band_curl", "incline_db_curl": "incline_bench_curl",
+    "incline_db_curl~0": "bayesian_curl", "incline_db_curl~1": "standing_db_curl", "incline_db_curl~2": "ez_bar_curl",
+    "cable_reverse_curl": "cable_overhand_curl", "cable_reverse_curl~0": "ez_reverse_curl", "cable_reverse_curl~1": "db_reverse_curl", "cable_reverse_curl~2": "rope_hammer_curl",
+    "hammer_curl": "db_hammer_curl", "hammer_curl~0": "rope_hammer_curl", "hammer_curl~2": "band_hammer_curl",
+    "cable_pushdown": "bar_pushdown", "cable_pushdown~1": "db_kickback", "skullcrusher": "incline_skullcrusher", "skullcrusher~0": "ez_skullcrusher", "skullcrusher~2": "parallel_bar_dip",
+    "overhead_ext": "one_arm_overhead_ext", "overhead_ext~0": "rope_overhead_ext", "overhead_ext~1": "two_hand_overhead_ext", "overhead_ext~2": "ez_overhead_ext",
+    "barbell_shrug": "bar_shrug", "barbell_shrug~0": "db_shrug", "barbell_shrug~1": "smith_shrug", "barbell_shrug~2": "cable_shrug",
+    "incline_press": "incline_bench_press", "incline_press~0": "incline_dumbbell_press", "incline_press~1": "smith_incline_press", "push_up~1": "db_bench_press", "db_overhead_press~2": "pike_push_up",
+    "machine_fly": "pec_deck_fly", "machine_fly~0": "one_arm_cable_fly", "machine_fly~2": "band_fly", "machine_reverse_fly~1": "cable_rear_fly", "machine_reverse_fly~2": "rope_face_pull",
+    "cable_side_raise~1": "lateral_raise_machine", "db_side_raise~1": "lateral_raise_machine", "cable_side_raise~2": "one_arm_band_raise",
+    "wide_pulldown": "lat_pulldown", "wide_pulldown~2": "band_lat_pulldown", "close_pulldown": "v_bar_pulldown", "close_pulldown~1": "underhand_pulldown", "close_pulldown~2": "kneeling_single_pulldown",
+    "seated_row~2": "band_seated_row", "db_row~0": "incline_db_row", "cable_crunch": "kneeling_cable_crunch", "cable_crunch~2": "hanging_knee_lift",
+    "leg_press~1": "barbell_back_squat", "leg_press~2": "db_goblet_squat", "leg_extension": "seated_leg_extension", "leg_extension~0": "heel_goblet_squat", "leg_extension~2": "wall_sit_hold",
+    "leg_curl~0": "seated_leg_curl", "calf_raise": "standing_calf_raise", "calf_raise~1": "one_leg_calf_raise"
   };
 
   G.ONLY_ALT = ONLY_ALT;
@@ -609,7 +623,8 @@
   G.HOME_NOTE = "Each plan keeps its own log and streak on this device." + VIDEOS;
   G.PLANS = [
     {
-      id: "7-day", key: "gym7.v1", name: "7-Day Gym", accent: "mon", cover: "wide_pulldown", cam: [35, 14, 0.9], days: G.DAYS, warm: G.WARM, demo: BETTER, synced: 1,
+      id: "7-day", key: "gym7.v1", name: "7-Day Gym", accent: "mon", cover: "wide_pulldown", cam: [35, 14, 0.9], days: G.DAYS, warm: G.WARM, synced: 1,
+      demo: Object.assign({}, BETTER, { "incline_db_curl~1": "one_arm_db_curl" }),      // this plan curls one arm at a time
       tag: "7 workouts · full gym", about: "A different focus every day: upper torso, arms, shoulders and abs, back, chest and legs.",
       work: "Each photo pair plays at your plan’s tempo. The first number is the move, the second the hold and the third the return. Pick your level and log every set.",
       hand: "Progressive overload, recovery and form, taken from your plan.",
