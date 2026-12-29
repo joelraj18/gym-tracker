@@ -451,15 +451,15 @@
     return '<div class="log"><div class="log-h"><h5>Log your sets</h5><span>Rest ' + esc(e.rl || e.r + " s") + ' between sets' + (e.per ? " · reps per " + e.per : "") + '</span></div><p class="log-swap" hidden></p><div class="log-rows">' + html + "</div>" +
       '<div class="log-f"><label class="rpe">RPE<select id="rpe-' + e.id + '" data-f="rpe" aria-label="Rate of perceived exertion">' + rpe + '</select></label><input class="note-in" id="note-' + e.id + '" data-f="note" maxlength="160" placeholder="Notes for next time" value="' + esc(lx.note || "") + '" aria-label="Notes"></div></div>';
   }
-  function tlHTML(t) {
-    var h0 = 0.5, a = t[0], b = t[1], c = t[2];
-    return '<div class="tl" aria-hidden="true"><div class="tl-bar"><i class="p" style="flex:' + h0 + '"></i><i class="m" style="flex:' + a + '"><em>Move ' + a + ' s</em></i><i class="h" style="flex:' + b + '"><em>Hold ' + b + ' s</em></i><i class="m" style="flex:' + c + '"><em>Return ' + c + ' s</em></i><b class="ph"></b></div></div>';
+  function tlHTML(t, w) {
+    var h0 = 0.5, a = t[0], b = t[1], c = t[2]; w = w || ["Move", "Hold", "Return"];
+    return '<div class="tl" aria-hidden="true"><div class="tl-bar"><i class="p" style="flex:' + h0 + '"></i><i class="m" style="flex:' + a + '"><em>' + w[0] + " " + a + ' s</em></i><i class="h" style="flex:' + b + '"><em>' + w[1] + " " + b + ' s</em></i><i class="m" style="flex:' + c + '"><em>' + w[2] + " " + c + ' s</em></i><b class="ph"></b></div></div>';
   }
   function playerHTML(e, lazy) {
     var photo = e.ph !== 0, img = "img/" + e.img;
     return '<div class="media" data-t="[' + e.t.join(",") + ']"' + (photo ? "" : ' data-fig="' + e.fig + '"') + '><div class="player' + (photo ? "" : " diagram") + '">' +
       (photo ? '<img class="p-s" src="' + img + '-s.jpg" alt="' + esc(e.n) + ' – start position"' + (lazy ? ' loading="lazy"' : "") + '><img class="p-e" src="' + img + '-e.jpg" alt="' + esc(e.n) + ' – end position"' + (lazy ? ' loading="lazy"' : "") + ">" : '<div class="p-fig"></div>') +
-      '<div class="p-chip" aria-hidden="true"><span class="cs">START</span><span class="ce">END</span></div><div class="p-live" aria-hidden="true"><i></i>Auto-playing</div></div>' + tlHTML(e.t) + "</div>";
+      '<div class="p-chip" aria-hidden="true"><span class="cs">START</span><span class="ce">END</span></div><div class="p-live" aria-hidden="true"><i></i>Auto-playing</div></div>' + tlHTML(e.t, e.w) + "</div>";
   }
   function altHTML(e) {
     if (!e.alt || !e.alt.length) return "";
@@ -517,6 +517,7 @@
       var box = h.closest(".ex-m") || h.closest(".hero-demo"), cs = getComputedStyle(h), bg = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255]).map(Number);
       G3.mount(h, h.getAttribute("data-move"), { tempo: JSON.parse(h.getAttribute("data-t")), label: h.getAttribute("data-label"), mini: h.hasAttribute("data-mini"), motion: !h.hasAttribute("data-cam"),
         accent: (cs.getPropertyValue("--accent") || "#0071e3").trim(), dark: bg[0] + bg[1] + bg[2] < 200 }).then(function (st) {
+        h.__st = st;      // a timer on the page can lead the figure
         if (!box) return;
         if (h.hasAttribute("data-cam")) { st.def.cues.forEach(function (c) { c.pins = []; }); st.views.tq = JSON.parse(h.getAttribute("data-cam")); st.setView("tq", true); }      // home cards: one fixed camera, no markers
         setTimeout(function () { diag3d(null); }, 9000);
@@ -525,19 +526,24 @@
       }, function (err) { diag3d({ ok: 0, err: String(err && err.message || err).slice(0, 120) }); h.remove(); if (box) { var t = $(".vt", box); if (t) t.remove(); } });
     });
   }
+  function videosHTML(e, poster) {
+    return '<button class="yt" data-act="reel" aria-label="Watch ' + esc(e.n) + ' form videos"><span class="yt-poster" style="background-image:url(\'' + poster + '\')"></span><span class="yt-play">' + I.play + '</span><span class="yt-t"><b>Watch form videos</b><small>' + G.clipsFor(e.id).length + ' videos · play right here</small></span><span class="yt-x">' + I.right + "</span></button>";
+  }
+  function stepsHTML(e) { return '<ol class="steps">' + e.st.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol>"; }
+  function formHTML(e) {
+    return '<div class="dd"><div class="do"><h5>' + I.check + ' Correct form</h5><ul>' + e.ok.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ul></div><div class="dont"><h5>' + I.x + ' Common mistakes</h5><ul>' + e.no.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></div></div>";
+  }
   function exHTML(e, i) {
-    var photo = e.ph !== 0, img = "img/" + e.img, map = "img/" + (e.map || e.img) + "-m.jpg", clips = G.clipsFor(e.id).length;
+    var photo = e.ph !== 0, img = "img/" + e.img, map = "img/" + (e.map || e.img) + "-m.jpg";
     var player = playerHTML(e, i > 0);
     return '<article class="ex" id="ex-' + e.id + '" data-ex="' + e.id + '">' +
       '<header class="ex-h"><span class="ex-n">' + pad(i + 1) + '</span><div class="ex-t"><h3>' + esc(e.n) + '</h3><p>' + esc(e.eq) + '</p></div><div class="ex-c"><span>' + (e.timed ? "Hold <b>" + esc(e.lv[S.level][1]) + " s" : "Tempo <b>" + e.t.join("-")) + '</b></span><span>Rest <b>' + esc(e.rl || e.r + " s") + "</b></span></div></header>" +
       '<div class="ex-g"><div class="ex-m" data-view="photo" style="--ar:' + (photo ? e.ar : 1.6) + '">' + host3d(e, false) + player +
       (e.note ? '<p class="note"><b>Photo note</b> ' + esc(e.note) + "</p>" : "") +
-      '<button class="yt" data-act="reel" aria-label="Watch ' + esc(e.n) + ' form videos"><span class="yt-poster" style="background-image:url(\'' + (photo ? img + "-s.jpg" : map) + '\')"></span><span class="yt-play">' + I.play + '</span><span class="yt-t"><b>Watch form videos</b><small>' + clips + ' videos · play right here</small></span><span class="yt-x">' + I.right + "</span></button></div>" +
+      videosHTML(e, photo ? img + "-s.jpg" : map) + "</div>" +
       '<div class="ex-i">' + lvlHTML(e) +
       '<div class="mus"><img class="mus-img" src="' + map + '" alt="Muscle map for ' + esc(e.n) + '" loading="lazy"><div class="mus-l"><h5>Primary</h5><p class="tags">' + e.p1.map(function (x) { return '<span class="tg p1">' + esc(x) + "</span>"; }).join("") + '</p><h5>Secondary</h5><p class="tags">' + e.p2.map(function (x) { return '<span class="tg p2">' + esc(x) + "</span>"; }).join("") + '</p><h5>Grip &amp; stance</h5><p class="grip">' + esc(e.grip) + "</p></div></div>" +
-      '<ol class="steps">' + e.st.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div></div>" +
-      '<div class="dd"><div class="do"><h5>' + I.check + ' Correct form</h5><ul>' + e.ok.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + '</ul></div><div class="dont"><h5>' + I.x + ' Common mistakes</h5><ul>' + e.no.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul></div></div>" +
-      altHTML(e) + logHTML(e) + "</article>";
+      stepsHTML(e) + "</div></div>" + formHTML(e) + altHTML(e) + logHTML(e) + "</article>";
   }
   function renderWorkout() {
     var d = dayOf(sel), ex = exList(d);
@@ -741,8 +747,9 @@
   }
   /* the form videos of an exercise, or of alternative i */
   function openReel(btn) {
-    var id = btn.closest(".ex").getAttribute("data-ex"), i = btn.getAttribute("data-i"), e = exList(dayOf(sel)).filter(function (x) { return x.id === id; })[0];
+    var id = btn.closest(".ex").getAttribute("data-ex"), i = btn.getAttribute("data-i"), e = (CALM ? CALM.ex : exList(dayOf(sel))).filter(function (x) { return x.id === id; })[0];
     if (!e || !REEL) return;
+    stopDial();
     var name = i === null ? e.n : e.alt[+i][1];
     REEL.open({ title: name, clips: G.clipsFor(i === null ? e.id : altId(e, +i)), query: name + " proper form", onopen: function () { cover(true); }, onclose: function () { cover(false); } });
   }
@@ -758,7 +765,7 @@
     var a = ev.target.closest("[data-act],[data-scroll]"); if (!a) return;
     if (a.hasAttribute("data-scroll")) {
       ev.preventDefault(); if (a.classList.contains("skip")) focusPage();
-      if (!inPlan) window.scrollTo(0, 0); else scrollToId(a.getAttribute("data-scroll") === "top" ? "hero" : a.getAttribute("data-scroll"));
+      if (!inPlan && (!CALM || a.getAttribute("data-scroll") === "top")) window.scrollTo(0, 0); else scrollToId(a.getAttribute("data-scroll") === "top" ? "hero" : a.getAttribute("data-scroll"));
       return;
     }
     var act = a.getAttribute("data-act");
@@ -816,6 +823,9 @@
       touch(sel); syncAlt(axEl); return;
     }
     if (act === "reel") { openReel(a); return; }
+    if (act === "dial") { toggleDial(a.closest(".dial")); return; }
+    if (act === "mins") { stopDial(); a.closest(".dial").setAttribute("data-x", a.getAttribute("data-x")); idleDial(a.closest(".dial")); return; }
+    if (act === "did") { var did = a.closest(".ex").getAttribute("data-ex"); setDid(did, !didOn(did)); return; }
     if (act === "lightbox") { openLightbox(a.getAttribute("data-src"), a.getAttribute("data-alt")); return; }
     if (act === "closelb") { closeLightbox(); return; }
     if (act === "motion") { setMotion(!motion); return; }
@@ -842,13 +852,127 @@
   function refreshToday(jump) {
     var t = iso(new Date()); if (t === todayISO) return;
     var was = todayISO; todayISO = t;
+    if (CALM) { if (!DIAL) { renderCalm(); mountMedia($("#calm")); } return; }
     if (!inPlan) { renderHome(); return; }
     if (jump && sel === was) select(t);
     else { renderSelector(); renderHero(); renderStreak(); mountMedia(document); refreshAll(); }
   }
   function onReturn() {
-    refreshToday(true);
+    refreshToday(true); if (DIAL) awake(true);      // the browser lets go of the screen lock whenever the page is hidden
     if (R.db && !R.off && Date.now() - R.last > 30000) pull();
+  }
+
+  /* ───────────── stretch & breathe: the pages of calm.js ───────────── */
+  var CALM = null, DID = {}, DIAL = null, WAKE = null;      // the page showing, what was done per day {"2026-12-29": {seat_twist: 1}}, the timer that runs, the lock that keeps the screen on
+  function loadDid() { DID = {}; try { var o = JSON.parse(localStorage.getItem(G.CALM_KEY)); if (o && typeof o === "object" && !Array.isArray(o)) DID = o; } catch (e) { /* starts empty */ } }
+  function didOn(id) { return !!(DID[todayISO] || {})[id]; }
+  function didCount(c) { return c.ex.filter(function (e) { return didOn(e.id); }).length; }
+  function setDid(id, on) {
+    var d = DID[todayISO] || (DID[todayISO] = {}), n; if (on) d[id] = 1; else delete d[id];
+    Object.keys(DID).sort().slice(0, -90).forEach(function (k) { delete DID[k]; });      // three months are plenty
+    try { localStorage.setItem(G.CALM_KEY, JSON.stringify(DID)); } catch (e) { /* not kept */ }
+    var x = $("#ex-" + id); x.classList.toggle("did", on); $(".tick", x).setAttribute("aria-pressed", String(on));
+    refreshDid(); n = didCount(CALM);
+    if (on && n === CALM.ex.length) toast("All " + n + " done", "Nice work. See you tomorrow.");
+  }
+  function refreshDid() {
+    var n = didCount(CALM), all = CALM.ex.length, c = $("#didRing");
+    c.style.strokeDashoffset = (+c.getAttribute("stroke-dasharray") * (1 - n / all)).toFixed(2);
+    $("#didPct").textContent = n + "/" + all; $("#didText").textContent = n === all ? "All done today" : n + " of " + all + " done today";
+  }
+  function calmCard(c) {
+    var n = didCount(c), all = c.ex.length;
+    return '<a class="plan dc" data-day="' + c.accent + '" href="#' + c.id + '"><div class="hero-demo"><img src="img/plan-' + c.id + '.webp" alt="">' +
+      (G3 && G3.has(c.cover) ? '<div class="g3-host" data-move="' + c.cover + '" data-label="' + esc(c.name) + ' in 3D" data-mini="1" data-cam="[' + c.cam.join(",") + ']"></div>' : "") + "</div>" +
+      '<div class="plan-b"><p class="plan-k">' + esc(c.tag) + "</p><h3>" + esc(c.name) + '</h3><p class="plan-d">' + esc(c.about) + "</p>" +
+      '<p class="plan-t"><small>Today</small><b>' + (n === all ? "All done" : n + " of " + all + " done") + '</b></p><p class="plan-f"><span class="btn primary" aria-hidden="true">Open</span></p></div></a>';
+  }
+  function calmEx(e, i) {
+    var on = didOn(e.id), x = { id: e.id, n: e.n, mv: e.id, img: e.id, still: 1, t: e.t, w: e.w };
+    return '<article class="ex' + (on ? " did" : "") + '" id="ex-' + e.id + '" data-ex="' + e.id + '">' +
+      '<header class="ex-h"><span class="ex-n">' + pad(i + 1) + '</span><div class="ex-t"><h3>' + esc(e.n) + "</h3><p>" + esc(e.eq) + '</p></div><div class="ex-c"><span><b>' + esc(e.dose) + '</b></span><button class="tick" data-act="did" aria-pressed="' + on + '" aria-label="Mark ' + esc(e.n) + ' done today">' + I.check + "</button></div></header>" +
+      '<div class="ex-g"><div class="ex-m" data-view="photo" style="--ar:.94">' + host3d(x, false) + playerHTML(x, i > 0) + videosHTML(e, "img/" + e.id + "-e.jpg") + "</div>" +
+      '<div class="ex-i">' + dialHTML(e) + '<p class="feel"><b>' + (CALM.id === "breathing" ? "Good for" : "Where you feel it") + "</b>" + esc(e.feel) + "</p>" + stepsHTML(e) + "</div></div>" + formHTML(e) + "</article>";
+  }
+  function renderCalm() {
+    var c = CALM, e = c.ex[0], a = c.alert, r = (2 * Math.PI * 48).toFixed(2), li = function (s) { return "<li>" + esc(s) + "</li>"; };
+    $("#calm").innerHTML =
+      '<section class="hero"><div class="hero-text"><p class="eyebrow">Stretch &amp; breathe</p><h1 class="long"><span class="grad">' + esc(c.word) + '.</span></h1><p class="lead">' + esc(c.lead) + '</p><p class="meta">' + c.tag.split(" · ").map(function (s) { return "<span>" + esc(s) + "</span>"; }).join("") + "</p>" +
+      '<div class="cta"><button class="btn primary" data-scroll="ex-' + e.id + '">Start</button></div></div>' +
+      '<div class="hero-card"><a class="hero-demo" href="#ex-' + e.id + '" data-scroll="ex-' + e.id + '" aria-label="Up first: ' + esc(e.n) + '">' + playerHTML({ n: e.n, img: e.id, t: e.t, w: e.w }, false) + host3d({ mv: e.id, n: e.n, t: e.t }, true) + '<span class="hd-cap"><small>Up first</small><b>' + esc(e.n) + "</b><em>" + esc(e.dose) + "</em></span></a>" +
+      '<div class="hero-prog"><div class="rings-wrap"><svg class="rings" viewBox="0 0 112 112" aria-hidden="true"><circle class="rg-t" cx="56" cy="56" r="48" stroke="var(--accent)"/><circle class="rg-p" id="didRing" cx="56" cy="56" r="48" stroke="var(--accent)" stroke-dasharray="' + r + '" stroke-dashoffset="' + r + '" transform="rotate(-90 56 56)"/></svg><div class="rings-c"><b id="didPct"></b></div></div>' +
+      '<div class="did-t"><b id="didText" role="status"></b><span>Finish a timer or tap the check mark on an exercise.</span></div></div></div></section>' +
+      (a ? '<section class="help" aria-labelledby="helpH"><h2 id="helpH">' + esc(a.h) + ".</h2><p>" + esc(a.p) + '</p><div class="help-g"><div><h3>Call your emergency number now if a headache</h3><ul>' + a.now.map(li).join("") + "</ul></div><div><h3>See a doctor soon if</h3><ul>" + a.soon.map(li).join("") + "</ul></div></div></section>" : "") +
+      '<section class="sec">' + c.ex.map(calmEx).join("") + "</section>" +
+      '<section class="sec"><header class="sh"><h2>Good to know.</h2></header><div class="tips">' + c.tips.map(function (t) { return '<article class="tip"><p class="k">' + esc(t[0]) + "</p><p>" + esc(t[1]) + "</p></article>"; }).join("") + '</div><p class="calm-n"><b>Take care</b> ' + esc(c.note) + "</p></section>";
+    $$(".dial").forEach(function (d) { idleDial(d); }); refreshDid();
+  }
+
+  /* the timer on a card: a dial with what to do, the seconds left and the round. In the breathing timers a disc grows and shrinks with the breath */
+  function dialHTML(e) {
+    var r = (2 * Math.PI * 52).toFixed(2), per = secondsOf(e), ch = (e.min || []).map(function (m) { return [m, Math.round(m * 60 / per)]; }), next = CALM.ex[CALM.ex.indexOf(e) + 1];
+    return '<div class="dial' + (e.run[0].length > 2 ? " air" : "") + '" data-x="' + e.x + '" role="group" aria-label="Timer for ' + esc(e.n) + '"><div class="dial-c"><i class="dial-b"></i><svg class="rings" viewBox="0 0 112 112" aria-hidden="true"><circle class="rg-t" cx="56" cy="56" r="52" stroke="var(--accent)"/><circle class="rg-p" cx="56" cy="56" r="52" stroke="var(--accent)" stroke-dasharray="' + r + '" stroke-dashoffset="' + r + '" transform="rotate(-90 56 56)"/></svg><div class="dial-t"><span class="dial-w" aria-live="polite"></span><b class="dial-s"></b></div></div><p class="dial-n"></p>' +
+      (ch.length ? '<div class="seg" role="group" aria-label="How long">' + ch.map(function (m) { return '<button data-act="mins" data-x="' + m[1] + '">' + m[0] + " min</button>"; }).join("") + "</div>" : "") +
+      '<div class="dial-f"><button class="btn primary" data-act="dial"></button>' + (next ? '<button class="btn ghost" data-scroll="ex-' + next.id + '" hidden>Next</button>' : "") + "</div></div>";
+  }
+  function secondsOf(e) { return e.run.reduce(function (s, b) { return s + b[0]; }, 0); }
+  function exOf(el) { var id = el.closest(".ex").getAttribute("data-ex"); return CALM.ex.filter(function (x) { return x.id === id; })[0]; }
+  function idleDial(el, done) {
+    var e = exOf(el), x = +el.getAttribute("data-x"), swap = e.u === "Side" ? 5 * (x - 1) : 0;
+    el.classList.remove("run"); el.classList.toggle("ok", !!done);
+    $(".dial-w", el).textContent = done ? "Done" : ""; $(".dial-s", el).innerHTML = done ? I.check : esc(e.dose);
+    $(".dial-n", el).textContent = (x > 1 && e.u !== "Side" ? x + " " + e.u.toLowerCase() + "s · " : "") + fmt(secondsOf(e) * x + swap) + " min";
+    $(".rg-p", el).style.strokeDashoffset = done ? 0 : $(".rg-p", el).getAttribute("stroke-dasharray"); $(".dial-b", el).removeAttribute("style");
+    $$(".seg button", el).forEach(function (b) { var on = +b.getAttribute("data-x") === x; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+    $(".btn", el).textContent = done ? "Again" : "Start"; $(".btn", el).setAttribute("aria-label", (done ? "Start again: " : "Start: ") + e.n);
+    $$(".btn.ghost", el).forEach(function (b) { b.hidden = !done; });
+  }
+  function awake(on) {
+    if (WAKE) { WAKE.then(function (l) { l.release(); }, function () { /* never had it */ }); WAKE = null; }
+    if (on) { try { WAKE = navigator.wakeLock.request("screen"); WAKE.catch(function () { /* the screen may dim */ }); } catch (e) { WAKE = null; } }
+  }
+  function toggleDial(el) {
+    if (DIAL && DIAL.el === el) { stopDial(); return; }
+    stopDial(); stopHold();
+    var e = exOf(el), x = +el.getAttribute("data-x"), host = $(".g3-host", el.closest(".ex")), q = [{ w: "Get ready", s: e.sync ? 3 : 5, r: 1 }], i;
+    for (i = 1; i <= x; i++) {
+      if (i > 1 && e.u === "Side") q.push({ w: "Change sides", s: 5, r: i });
+      e.run.forEach(function (b, j) { q.push({ w: b[1], s: b[0], to: b[2], r: i, j: j }); });
+    }
+    DIAL = { el: el, e: e, x: x, q: q, i: -1, t: 0, all: q.reduce(function (s, b) { return s + b.s; }, 0), past: 0, from: 0, st: e.sync && host && host.__st, last: performance.now() };
+    if (DIAL.st) { DIAL.was = DIAL.st.playing; DIAL.st.playing = false; }
+    idleDial(el); el.classList.add("run"); $(".btn", el).textContent = "Stop"; $(".btn", el).setAttribute("aria-label", "Stop: " + e.n);
+    awake(true); nextStep(); tickDial(DIAL.last);
+  }
+  function nextStep() {
+    var d = DIAL, b = d.q[d.i]; if (b) { d.past += b.s; if (b.to !== undefined) d.from = b.to; }
+    b = d.q[++d.i]; if (!b) return false;
+    d.n = 0; $(".dial-w", d.el).textContent = b.w;
+    $(".dial-n", d.el).textContent = d.x > 1 ? d.e.u + " " + b.r + " of " + d.x : d.e.n;
+    return true;
+  }
+  /* counts only while the page is on screen: a covered or hidden page stops the clock instead of running on */
+  function tickDial(now) {
+    var d = DIAL; if (!d) return;
+    d.t += Math.min(0.25, Math.max(0, (now - d.last) / 1000)); d.last = now;
+    while (d.t >= d.q[d.i].s) { d.t -= d.q[d.i].s; if (!nextStep()) { var el = d.el, id = d.e.id; stopDial(); idleDial(el, true); setDid(id, true); return; } }
+    var b = d.q[d.i], k = d.t / b.s, left = Math.ceil(b.s - d.t), c = $(".rg-p", d.el), disc = $(".dial-b", d.el), full, s0, j;
+    if (left !== d.n) { d.n = left; $(".dial-s", d.el).textContent = left; }
+    c.style.strokeDashoffset = (+c.getAttribute("stroke-dasharray") * (1 - (d.past + d.t) / d.all)).toFixed(2);
+    if (d.e.run[0].length > 2) {
+      full = b.to === undefined ? 0 : d.from + (b.to - d.from) * (0.5 - 0.5 * Math.cos(Math.PI * k));
+      if (motion && !matchMedia("(prefers-reduced-motion: reduce)").matches) disc.style.transform = "scale(" + (0.46 + 0.54 * full).toFixed(4) + ")"; else disc.style.opacity = (0.3 + 0.7 * full).toFixed(3);
+    }
+    if (d.st && motion && d.st.el.isConnected) {      // the figure shows the same moment of the same step
+      for (s0 = 0, j = 0; b.j !== undefined && j < b.j; j++) s0 += d.e.run[j][0];
+      d.st.playing = false; d.st.seek(b.j === undefined ? 0 : (((b.r - 1) % d.st.reps) * d.st.rep + s0 + d.t) * d.st.fps);
+    }
+    requestAnimationFrame(tickDial);
+  }
+  function stopDial() {
+    var d = DIAL; if (!d) return; DIAL = null; awake(false);
+    if (d.st) { d.st.playing = d.was; d.st.ui(); d.st.seek(d.st.t * d.st.fps); }
+    if (d.el.isConnected) idleDial(d.el);
   }
 
   /* ───────────── home: one card per plan ───────────── */
@@ -865,22 +989,26 @@
     var dt = parseISO(todayISO);
     $("#homeEye").textContent = DOWN[dt.getDay()] + " · " + MONTHS[dt.getMonth()].slice(0, 3) + " " + dt.getDate();
     $("#plans").innerHTML = G.PLANS.map(planCard).join("");
+    loadDid(); $("#calms").innerHTML = G.CALM.map(calmCard).join("");
     mountMedia($("#home"));
   }
 
-  /* ───────────── which page is showing: #7-day, #6-day and #dumbbells open a plan, anything else is the home screen ───────────── */
-  function show(p) {
-    inPlan = !!p;
-    $("#home").hidden = inPlan; $("#plan").hidden = $(".dsel").hidden = $(".gnav-links").hidden = $("#navBack").hidden = $("#navStreak").hidden = !inPlan;
-    $("#brandName").textContent = p ? p.name : "Gym Tracker";
-    document.title = p ? p.name : "Gym Tracker";
-    $("#footNote").textContent = p ? p.foot : G.HOME_NOTE;
+  /* ───────────── which page is showing: #7-day, #6-day and #dumbbells open a plan, #sitting, #headache and #breathing a page of calm.js, anything else is the home screen ───────────── */
+  function show(p, c) {
+    stopDial(); if (CALM && !c) $("#calm").innerHTML = "";
+    inPlan = !!p; CALM = c || null;
+    $("#home").hidden = inPlan || !!CALM; $("#calm").hidden = !CALM; $("#navBack").hidden = !inPlan && !CALM;
+    $("#plan").hidden = $(".dsel").hidden = $(".gnav-links").hidden = $("#navStreak").hidden = !inPlan;
+    $("#brandName").textContent = document.title = p ? p.name : c ? c.name : "Gym Tracker";
+    $("#footLoad").hidden = !!CALM; $("#footNote").textContent = p ? p.foot : c ? G.CALM_NOTE : G.HOME_NOTE;
     stopHold(); stopRest(false); clearTimeout(toast.t); $("#toast").hidden = true;
   }
-  function focusPage() { $(inPlan ? "#plan" : "#home").focus({ preventScroll: true }); }
+  function focusPage() { $(inPlan ? "#plan" : CALM ? "#calm" : "#home").focus({ preventScroll: true }); }
   function route() {
     var h = (location.hash || "").slice(1).split("/"), p = G.PLANS.filter(function (x) { return x.id === h[0]; })[0], date = h[1];
     if (DEBUG && validISO(h[0])) { p = G.PLANS[0]; date = h[0]; }      // a date in the address is honoured only by the local test harness
+    var c = G.CALM.filter(function (x) { return x.id === h[0]; })[0];
+    if (c) { flushNow(); show(null, c); document.documentElement.setAttribute("data-day", c.accent); loadDid(); renderCalm(); mountMedia($("#calm")); syncHeader(); return; }
     if (!p) {
       if (h[0]) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* sandboxed */ } }
       flushNow(); show(null); document.documentElement.setAttribute("data-day", "mon"); renderHome(); syncHeader();
@@ -895,6 +1023,7 @@
 
   /* ───────────── boot ───────────── */
   function renderAll(fromSelect) {
+    if (CALM) return;
     if (!inPlan) { renderHome(); return; }
     setAccent();
     renderSelector(); renderHero(); renderStreak(); renderWarm(); renderWorkout(); renderCool(); renderTips();

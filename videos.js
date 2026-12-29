@@ -724,6 +724,154 @@
       ["D0kZGdSC-Uk", 1, "Stretch Therapy & Wellness | Melanie RMT"],
       ["HejtqoiwEko", 1, "DietOwl"],
       ["rADSuFlr1gE", 1, "Northern Nevada Chiropractic"]
+    ],
+    /* Stretch & Breathe (calm.js) */
+    seat_catcow: [
+      ["kAI6e3pH4pE", 1, "Dr. Jessica Lofgren"],
+      ["LDQDZZxJ78M", 1, "The BeFit Physio Method"],
+      ["rKyYyQXD5JY", 1, "Upside Down Physio"],
+      ["ab40Gphamag", 0, "Family Chiropractic & Physiotherapy Centre"],
+      ["Xq3nUS-Y2q4", 0, "Roswell Park Comprehensive Cancer Center"]
+    ],
+    seat_twist: [
+      ["Tso0pKr3h-U", 1, "Crossover Physical Therapy"],
+      ["6sX0UWDQ7Lc", 1, "Enhance Physiotherapy"],
+      ["QOnR-NCHL0w", 1, "Aubin Grove, Kwinana & Harrisdale Physiotherapy"],
+      ["fBQ1nMmf3b0", 0, "AskDoctorJo"],
+      ["k_z4wVHX9Kw", 0, "Cornerstone Rehab"]
+    ],
+    chest_clasp: [
+      ["crnw1IKWNZY", 1, "St. Peter's Health"],
+      ["bbhQYh-Dfm4", 1, "Bob & Brad Clips"],
+      ["2kx8BdPtONY", 1, "Body By Dre"],
+      ["EswbusODZ7o", 0, "LIVESTRONG"],
+      ["JOLHu9rI2vY", 0, "Lift Clinic"]
+    ],
+    blade_squeeze: [
+      ["ofzTUnnf0SQ", 1, "BJM Health"],
+      ["crvqDfkIihI", 1, "Hope Physical Therapy and Aquatics"],
+      ["DUBSmGC0UA4", 1, "Dr. Sam Ritz | Ritz Wellness"],
+      ["ouRhQE2iOI8", 0, "AskDoctorJo"],
+      ["hJffqKmfnfA", 0, "Canadian Chiropractic Guideline Initiative (CCGI)"]
+    ],
+    seat_fig4: [
+      ["suSIUboTlhE", 1, "BEYOND Physical Therapy"],
+      ["7oxdxeRmNbw", 1, "Girls Gone Strong | Women's Health & Fitness"],
+      ["4dV8QUFXiQ4", 1, "JAG Physical Therapy"],
+      ["vscW6Ai4MZs", 0, "E3 Rehab Exercise Library"],
+      ["sJvRbQawUps", 0, "Northwell Health"]
+    ],
+    seat_ham: [
+      ["DdmXs6m8ut0", 1, "Boulder Sports Clinic"],
+      ["aJvfeuu71gw", 1, "Hope Physical Therapy and Aquatics"],
+      ["tHwS7uSfNHo", 1, "Bob & Brad"],
+      ["u55F2jOzBVI", 0, "MassGeneralHospital"],
+      ["P3rK-zhrUwg", 0, "OrthoIndy"]
+    ],
+    kneel_hip: [
+      ["ktgtEWGhFd8", 1, "Gerardi Performance"],
+      ["ZQXGUfGmgKc", 1, "Dr. Kristie Ennis"],
+      ["7lGIfjasuNo", 1, "Good Living Medical Centre"],
+      ["34SlL-PPCWQ", 0, "MGHOrthopaedics"],
+      ["DXuStgWuJV8", 0, "Bupa Health"]
+    ],
+    back_bend: [
+      ["gPZKE1Um8-Q", 1, "BEYOND Physical Therapy"],
+      ["MCuFg58jW3A", 1, "Rehab Hero"],
+      ["WnG1Ey7kE3w", 1, "The Musculoskeletal Clinic"],
+      ["TpIL3IvBk8k", 0, "Baptist Health"],
+      ["B2JbQVc7yOA", 0, "Hospital for Special Surgery"]
+    ],
+    chin_tuck: [
+      ["Lsjx3NIfJLo", 1, "Nuffield Health The Holly Hospital"],
+      ["HBjR_xEYd-4", 1, "Bob & Brad Clips"],
+      ["kw0WjpBgeuY", 1, "Restore Plus Physical Therapy"],
+      ["zBYpkBratE0", 1, "Evolve Physical Therapy"],
+      ["7rnlAVhAK-8", 0, "AskDoctorJo"]
+    ],
+    neck_side: [
+      ["7FTjJ2DZzXI", 1, "Rise Performance and Physical Therapy"],
+      ["Kvqlsyo28N8", 1, "Rehab Hero"],
+      ["JfitY5VAC7k", 1, "The Michanic Shop Physical Therapy"],
+      ["-r0eoFS7_5Q", 0, "AskDoctorJo"],
+      ["z4jptepVuq4", 0, "EmergeOrtho-Triangle Region"]
+    ],
+    neck_levator: [
+      ["3h0jsXcRT94", 1, "Rehab Hero"],
+      ["QwpvWr0tySc", 1, "Restore Plus Physical Therapy"],
+      ["avVC-10i5WE", 1, "Head to Toh Physical Therapy"],
+      ["GSoXPJRnR6E", 0, "AskDoctorJo"],
+      ["J1HOO3scStQ", 0, "Medbridge"]
+    ],
+    neck_turn: [
+      ["gNaGFA2-oOQ", 1, "Gear Up Physical Therapy and Wellness"],
+      ["LAoyBV4bgUo", 1, "Fitness Pain Free"],
+      ["BPQIGjY6DA0", 1, "Aubin Grove, Kwinana & Harrisdale Physiotherapy"],
+      ["PruXF-NE2zI", 0, "AskDoctorJo"],
+      ["dVjexqdvWqk", 0, "KTPH"]
+    ],
+    shoulder_roll: [
+      ["wVXK4DUoSj8", 1, "Cleveland Clinic"],
+      ["A7kgx8gGmPA", 1, "St. Peter's Health"],
+      ["FjUGY27Ze9A", 1, "Seawise Osteopaths"],
+      ["X7NtgY9kCCM", 0, "Rehab My Patient"],
+      ["XbzY45Z5DE8", 0, "Vive Health"]
+    ],
+    skull_rub: [
+      ["AXwHA_1O0UA", 1, "Aware Health"],
+      ["nPZo1HpDFTw", 1, "Dr. Joe Damiani, PT, DPT"],
+      ["WmKv5GUiV-o", 1, "MyFamily Physio"],
+      ["Hw2e2lm2yyI", 1, "NEXT LEVEL Regenerative Physical Therapy"],
+      ["viPTrRyZ1l4", 0, "Back2Balance"]
+    ],
+    temple_rub: [
+      ["7pZ62Bcvygs", 1, "PhysioFit&Health"],
+      ["QMQJDc2ORJU", 1, "Dr. Joe Damiani, PT, DPT"],
+      ["GAn2gthdpZc", 1, "Resolve Wellness"],
+      ["CFq88pmBaYo", 0, "Rehab My Patient"],
+      ["aMTtbmFvgpM", 0, "Elite Performance Institute"]
+    ],
+    belly_breath: [
+      ["v0Yj9HjgR64", 1, "Michelle Kenway"],
+      ["nmUr_pA4BCQ", 1, "Caroline Packard DPT"],
+      ["pOHzUv_qf14", 1, "Solstice Physiotherapy"],
+      ["6YB0pv3iv0g", 0, "Rehab My Patient"],
+      ["vMjTJf4-xz0", 0, "MassGeneralHospital"]
+    ],
+    even_breath: [
+      ["QL10HuSec1Y", 1, "Pocket Breath Coach - Luke Horton"],
+      ["WyDP3EwGnSA", 1, "Calmer Mind Studio"],
+      ["qMHCZSNrFTA", 1, "Dan Brulé"],
+      ["982In66Kic8", 0, "Pocket Breath Coach - Luke Horton"],
+      ["dPkpW5lqL3E", 0, "Neil Tranter | The Buteyko Method"]
+    ],
+    box_breath: [
+      ["T0lbBR2XLpk", 1, "Headspace"],
+      ["FWYkom7Enf8", 1, "Young Scot"],
+      ["cPJJab_QV5w", 1, "Live Lean TV"],
+      ["n6RbW2LtdFs", 0, "Dr. Lisa Belanger"],
+      ["bF_1ZiFta-E", 0, "UAB Student Affairs"]
+    ],
+    breath_478: [
+      ["OVJ3MwU1SFQ", 1, "Tim Ferriss"],
+      ["7tuBJHRPgp4", 1, "Andrew Weil, M.D."],
+      ["799TQAVJ0eI", 1, "Recovery.com"],
+      ["qV3hccsqqKM", 0, "AskDoctorJo"],
+      ["YRPh_GaiL8s", 0, "Andrew Weil, M.D."]
+    ],
+    sigh_breath: [
+      ["JPsROKlUpIw", 1, "Live Lean TV"],
+      ["uOUIUEjTWbQ", 1, "Dr. John Kruse"],
+      ["yhmGvXs4lrw", 1, "Madefor"],
+      ["4fZ2CEyh8y4", 0, "Reveri: Relief in Minutes"],
+      ["rBdhqBGqiMc", 0, "Andrew Huberman"]
+    ],
+    pursed_breath: [
+      ["v8F1khI5e4A", 1, "OT Bay Area"],
+      ["Dr9o-7WfJ8k", 1, "The Rehab Portal"],
+      ["LvvafZlo_t4", 1, "Breathe Better with Elizabeth"],
+      ["7kpJ0QlRss4", 0, "American Lung Association"],
+      ["_2l5UB__A7M", 0, "Canadian Lung Association"]
     ]
   };
 
@@ -763,7 +911,11 @@
     barbell_ohp: "bb_ohp", arnold_press: "arnold", face_pull: "face_pull", front_raise: "front_raise", reverse_fly: "db_rev_fly",
     barbell_curl: "bb_curl", close_grip_bench: "cgbp", flat_skullcrusher: "skull", preacher_curl: "preacher", db_curl: "db_curl", two_hand_ext: "two_hand_oh_ext", db_floor_skull: "db_floor_skull", db_kickback: "kickback",
     hanging_knee_raise: "hanging_knee", db_crunch: "db_crunch", russian_twist: "russian_twist", plank: "plank",
-    reverse_pec_deck: "rev_fly_machine", chair_push_up: "incline_pushup", chair_bulgarian: "bulgarian", sofa_hip_thrust: "single_leg_thrust"
+    reverse_pec_deck: "rev_fly_machine", chair_push_up: "incline_pushup", chair_bulgarian: "bulgarian", sofa_hip_thrust: "single_leg_thrust",
+    /* Stretch & Breathe */
+    seat_catcow: "seat_catcow", seat_twist: "seat_twist", chest_clasp: "chest_clasp", blade_squeeze: "blade_squeeze", seat_fig4: "seat_fig4", seat_ham: "seat_ham", kneel_hip: "kneel_hip", back_bend: "back_bend",
+    chin_tuck: "chin_tuck", neck_side: "neck_side", neck_levator: "neck_levator", neck_turn: "neck_turn", shoulder_roll: "shoulder_roll", skull_rub: "skull_rub", temple_rub: "temple_rub",
+    belly_breath: "belly_breath", even_breath: "even_breath", box_breath: "box_breath", breath_478: "breath_478", sigh_breath: "sigh_breath", pursed_breath: "pursed_breath"
   };
 
   G.clipsFor = function (id) { return G.CLIPS[G.CLIP_OF[id]] || []; };
