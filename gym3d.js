@@ -4319,7 +4319,7 @@
           slabAt(scene, M.pad, 0.62, 0.08, 0.38, c, n); mesh(scene, gBox(0.40, 0.03, 0.26), M.frame, add(c, mul(n, -0.05))).quaternion.copy(scene.children[scene.children.length - 1].quaternion);
           mesh(scene, gPad(0.38, 0.07, 0.36, 0.022), M.pad, [0, 0.435, -0.05]); mesh(scene, gBox(0.07, 0.38, 0.07), M.frame, [0, 0.2, -0.05]);
           mesh(scene, gBox(0.07, c[1] - 0.06, 0.07), M.frame, [0, (c[1] - 0.06) / 2, c[2] - 0.02]);
-          mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, 0.62]); mesh(scene, gBox(0.07, 0.04, 1.1), M.frame, [0, 0.02, 0.09]); mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, -0.45]);
+          mesh(scene, gBox(0.35, 0.04, 0.07), M.frame, [0, 0.02, 0.62]); mesh(scene, gBox(0.07, 0.04, 1.1), M.frame, [0, 0.02, 0.09]); mesh(scene, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, -0.45]);
           var b = ezBar(M); scene.add(b); return function (K) { placeBar(b, K); };
         }
       });
@@ -4687,7 +4687,7 @@
     function backTo(t, x) { var c = Math.sqrt(1 - x * x); return [x, c * Math.cos(t * DEG), -c * Math.sin(t * DEG)]; }
     function skullCrusher(m, deg, o) {
       var base = extend(benchBase(deg).base, { sh: [-0.01, 0.01] }), d = norm([0, Math.cos(o.tilt * DEG), -Math.sin(o.tilt * DEG)]);
-      m.at = function (u) { return extend(base, { arms: armAlong(base, d, backTo(mixn(o.tilt + 10, o.to, u), -0.2), 180 - EZ) }); };
+      m.at = function (u) { return extend(base, { arms: armAlong(base, d, backTo(mixn(o.tilt + 2, o.to, u), -0.2), 180 - EZ) }); };
       m.k0 = m.at(0); m.k1 = m.at(1);
       m.heat = { p: ["triceps"], s: ["forearms"], h: ["delts", "lats", "abs"] };
       m.build = function (scene, M) { scene.add(bench(M, deg, 0.5)); return ezCurlBar(scene, M); };
@@ -4787,7 +4787,7 @@
         var J = solve(p).J, t = norm(sub(J.kneeL, J.hipL)), n = norm(perp([0, 1, 1], t));
         return extend(p, { arms: { g: add(J.hipL, add(mul(t, mixn(0.22, 0.33, u)), add(mul(n, 0.115), [0.03, 0, 0]))), fwd: add(t, [-0.12, 0, 0]), pn: mul(n, -1), flat: true, curl: 0.1, spread: 0.3, pole: [0.7, -1, -0.7] } });
       };
-      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.k0 = m.at(0); m.k1 = m.at(1); m.acts = ["Knees 152° → 91° · bend", "Hips 135° → 90° · close (flex)"];      // the hands only rest on the thighs
       m.heat = { p: ["quads"], s: ["glutes", "calves"], h: ["abs"] };
       return m;
     };
@@ -4807,7 +4807,7 @@
       };
       var low = m.build; m.build = function (scene, M) { mesh(scene, gBox(0.08, 0.5, 0.08), M.frame, [-0.28, 1.65, 0.45]); return low(scene, M); };                 // a taller post: the hand rests on it at shoulder height
       var a = m.at(0), b = m.at(1); m.k0 = a; m.k1 = b;
-      m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs", "forearms"] };
+      m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs", "forearms"] }; m.acts = ["Heel rises 12 cm · ankle points the toes"];
       return m;
     };
 
@@ -4931,7 +4931,7 @@
           arms: { g: [0.30, 1.08, 0.17], fwd: [0, -0.6, 0.8], pn: [0, -0.8, -0.6], pole: [0.35, -0.2, -1], grip: GRIP } }), "arms");
       };
       var a = m.at(0), b = m.at(1), ya = solve(a).J.shoulderL[1], yb = solve(b).J.shoulderL[1]; m.k0 = a; m.k1 = b;
-      m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs"] }; m.frame = { c: [0, 0.97, -0.05], r: 1.5 };
+      m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs"] }; m.frame = { c: [0, 0.97, -0.05], r: 1.5 }; m.acts = ["Heels rise 12 cm · ankles point the toes"];
       m.build = function (scene, M) {
         var g = new T.Group(); scene.add(g);
         mesh(g, gBox(0.8, 0.04, 1.2), M.frame, [0, 0.02, -0.1]); mesh(g, gBox(0.62, 0.10, 0.5), M.mat, [0, 0.09, 0.35]);

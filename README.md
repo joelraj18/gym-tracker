@@ -43,8 +43,8 @@ This is general information, not medical advice. It draws on these pages:
 
 ## 3D form demos
 
-Every workout, every alternative and every stretch and breathing exercise has a 3D demo: 251 moves in all, the 108
-original ones and 143 added for the new plans and pages and for corrected form. `BETTER` in `plans.js` lists which
+Every workout, every alternative and every stretch and breathing exercise has a 3D demo: 250 moves in all, the 108
+original ones and 142 added for the new plans and pages and for corrected form. `BETTER` in `plans.js` lists which
 originals are replaced. A workout demo runs for 30 seconds at 30 frames per second, which is 900 frames. Stretches and
 breathing exercises run for 24 to 60 seconds. None of those frames are stored as pictures or video. The browser works
 out each pose and draws it live.
