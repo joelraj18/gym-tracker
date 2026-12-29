@@ -592,7 +592,9 @@
     "barbell_row": "bent_barbell_row", "barbell_row~0": "tbar_row", "barbell_row~2": "bent_db_row", "wide_pulldown~1": "straight_arm_pulldown",
     "db_rdl": "db_romanian", "db_rdl~0": "barbell_rdl", "hip_thrust": "barbell_hip_thrust", "calf_raise~0": "leg_press_calf", "skullcrusher~1": "close_grip_bench",
     "cable_curl~1": "preacher_curl", "seated_row": "one_arm_cable_row", "machine_reverse_fly": "one_arm_reverse_fly",
-    "push_up~2": "machine_chest_press", "cable_pushdown~0": "triceps_dip_machine", "seated_row~1": "one_arm_machine_row", "cable_crunch~1": "decline_crunch"
+    "push_up~2": "machine_chest_press", "cable_pushdown~0": "triceps_dip_machine", "seated_row~1": "one_arm_machine_row", "cable_crunch~1": "decline_crunch",
+    "leg_press": "sled_leg_press", "leg_curl": "lying_leg_curl", "calf_raise~2": "seated_calf_raise",
+    "incline_press~2": "machine_incline_press", "barbell_row~1": "chest_supported_row", "cable_crunch~0": "machine_crunch"
   };
 
   G.ONLY_ALT = ONLY_ALT;
