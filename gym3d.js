@@ -543,7 +543,7 @@
     back.rotation.x = a;                                                             // slab's +z end tips down, so its -z end rises toward the head
     mesh(g, gPad(0.3, 0.07, 0.36, 0.022), M.pad, [0, hy + Math.sin(sa) * 0.2 - 0.035, 0.03 + Math.cos(sa) * 0.19], null, [-sa, 0, 0]);
     mesh(g, gBox(0.07, 0.05, 1.3), M.frame, [0, 0.03, -0.22]);
-    mesh(g, gBox(0.5, 0.045, 0.07), M.frame, [0, 0.025, 0.4]);
+    mesh(g, gBox(0.42, 0.045, 0.07), M.frame, [0, 0.025, 0.4]);                         // ends just inside the feet
     mesh(g, gBox(0.6, 0.045, 0.07), M.frame, [0, 0.025, -0.84]);
     mesh(g, gBox(0.06, hy - 0.08, 0.06), M.frame, [0, (hy - 0.08) / 2 + 0.03, 0.2]);
     var sy = hy + Math.sin(a) * 0.62 - 0.09;
@@ -3013,7 +3013,7 @@
       var m = MOVES["skullcrusher~2"]();
       eachKey(m, function (k, i) {
         var lean = i ? 34 : 20, p = extend(k, { root: { p: [0, 0, 0], r: [lean, 0, 0] }, neck: [-lean * 0.35, 0, 0], head: [-lean * 0.1, 0, 0], arms: extend(k.arms, { pole: i ? [0.7, 0.2, -1] : [0.4, 0, -1] }) });
-        atShoulder(p, [0, i ? 1.47 : 1.757, i ? 0.13 : 0.10]);
+        atShoulder(p, [0, i ? 1.47 : 1.747, i ? 0.13 : 0.10]);
         p.legs = { a: add(p.root.p, [0.07, -0.44, -0.50]), fdir: [0, -0.8, -0.6], up: [0, -0.6, 0.8], pole: [0.1, -0.2, 1] };
         return p;
       });
@@ -3027,7 +3027,7 @@
         pins: { feet: ["footL", "kneeL"], side: ["elbowL", "chest"] }
       });
       m.heat = { p: ["chest"], s: ["triceps", "delts"], h: ["abs", "lats", "forearms"] };
-      return m;
+      return gentle(m);
     };
 
     /* push-ups: a rigid body that tips about the toes. The shoulders are placed at a given height above the hands. */
@@ -3120,9 +3120,31 @@
       m.heat = extend(m.heat, { h: ["abs", "lowback", "glutes", "hams", "forearms"] });
       return m;
     }
-    MOVES.bent_barbell_row = function () { return straightStart("barbell_row", 0.25, [0, 0, -1]); };
-    MOVES.bent_db_row = function () { return straightStart("barbell_row~2", 0.22, [-1, 0, 0]); };
-    MOVES.two_hand_cable_row = function () { var m = MOVES.seated_row(); m.heat = extend(m.heat, { h: ["abs", "lowback", "forearms"] }); return m; };
+    /* bent-over rows: the elbows lead and the wrists stay straight. The bar ends at the upper belly, the dumbbells end beside the hips under the elbows */
+    MOVES.bent_barbell_row = function () {
+      var m = straightStart("barbell_row", 0.27, [0, 0, -1]), k = m.k0, g = k.arms.g;
+      m.at = function (u) { var s = u * (0.4 + 0.6 * u); return onBar(extend(k, {}), lerp(g, [g[0], 0.935, 0], s), 1, lerp([0.9, 0.2, -0.6], [0.5, 0.5, -1], s)); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      cue(m, "elbow", "Elbows travel back and up past the ribs, about 30–45° from the body", ["elbowL", "elbowR"]);
+      return m;
+    };
+    MOVES.bent_db_row = function () {
+      var m = straightStart("barbell_row~2", 0.22, [-1, 0, 0]), k = m.k0;
+      m.at = function (u) { return pressArm(k, lerp([0.18, -1, 0], [0.52, -0.16, -0.80], u), lerp([0.02, -1, 0.17], [-0.12, -1, 0.10], u), [-1, 0, 0]); };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      cue(m, "elbow", "Elbows travel back and up past the ribs, about 30–45° from the body", ["elbowL", "elbowR"]);
+      cue(m, "side", "Pull both dumbbells to your hips and squeeze the shoulder blades", ["gripL", "back"]);
+      return m;
+    };
+    function gentle(m) { var a = m.k0, b = m.k1; m.at = function (u) { return mixPose(a, b, u * (0.4 + 0.6 * u)); }; return m; }                      // the elbows unlock gently
+    /* seated cable row: the shoulder blades open at the start and close at the end, the forearms pass beside the belly */
+    MOVES.two_hand_cable_row = function () {
+      var m = MOVES.seated_row(), f = 29 * DEG;
+      m.k0 = extend(m.k0, { sh: [0.022, 0], arms: extend(m.k0.arms, { g: [0.07, 0.821, 0.6245], fwd: [-0.2, -0.24, 1], pn: [-1, 0, -0.2], pole: [0.3, -0.3, -1] }) });
+      m.k1 = extend(m.k1, { sh: [-0.03, 0], arms: extend(m.k1.arms, { g: [0.07, 0.698, 0.105], fwd: [-Math.sin(f), 0, Math.cos(f)], pn: [-Math.cos(f), 0, -Math.sin(f)], pole: [0.6, -0.3, -1] }) });
+      m.heat = extend(m.heat, { h: ["abs", "lowback", "forearms"] });
+      return gentle(m);
+    };
     MOVES.straight_arm_pulldown = function () {
       var m = MOVES["wide_pulldown~1"](), base = hinge([0, 0.92, -0.07], 20);
       m.k0 = extend(base, { arms: overhand(base, [0, 0.62, 0.80], 18, [0, 1, -0.6]) }); m.k1 = extend(base, { arms: overhand(base, [0, -1, 0.10], 18, [0, 0.1, 1]) });
@@ -3292,7 +3314,6 @@
     /* ── legs ── */
     /* dumbbells hanging at the sides, palms in */
     function sideHang(P, x) { return extend(P, { arms: fkArm(P, [x == null ? 0.10 : x, -1, 0.02], 4, 90) }); }
-    var REAR = { fdir: [0, -0.95, 0.32], up: [0, 0.32, 0.95], toe: 58 };                // the back foot of a lunge: on its toes, heel up
     MOVES.db_lunge = function () {
       function at(u) {
         var s = smooth(u / 0.62), d = smooth((u - 0.12) / 0.88), lift = Math.sin(Math.PI * s) * 0.09;      // step back first, then sink
@@ -3320,10 +3341,10 @@
     MOVES.split_squat = function () {
       function key(y, z, lean) {
         return sideHang({ root: { p: [0, y, z], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0], sh: [0, 0], arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 },
-          legL: { a: [0.10, 0.08, 0.30], fdir: [0.08, 0, 1], up: [0, 1, 0], pole: [0.08, 0.2, 1] }, legR: extend({ a: [-0.10, 0.148, -0.52], pole: [-0.05, 0.1, 1] }, REAR) });
+          legL: { a: [0.10, 0.08, 0.30], fdir: [0.08, 0, 1], up: [0, 1, 0], pole: [0.08, 0.2, 1] }, legR: extend(tiptoe(-0.10, 0, -0.50, 58), { pole: [-0.05, 0.1, 1] }) });
       }
       return def({
-        k0: key(0.825, -0.085, 3), k1: key(0.515, 0.025, 10), tempo: [2, 1, 2],
+        k0: key(0.825, -0.085, 3), k1: key(0.54, -0.065, 10), tempo: [2, 1, 2],
         frame: { c: [0, 0.72, -0.08], r: 1.45 },
         views: { tq: [48, 12, 1], front: [14, 8, 1.1], side: [90, 4, 1], grip: [50, 14, 0.34, "gripL"], elbow: [70, 8, 0.7, "kneeL"], spine: [90, 4, 0.85, "back"], feet: [64, 10, 0.85, "feet"] },
         cues: six({
@@ -3576,7 +3597,34 @@
       };
       return m;
     };
-    MOVES.tbar_row = function () { return straightStart("barbell_row~0", 0.10, [-1, 0, 0]); };
+    /* T-bar row: the bar turns on a floor hinge behind the lifter and runs forward between the legs. The V handle cradles it just behind the plates */
+    MOVES.tbar_row = function () {
+      var m = straightStart("barbell_row~0", 0.10, [-1, 0, 0]), A = [0, 0.07, -1.35], R = 1.6035, UP = 0.075, k = extend(m.k0, { legs: { a: [0.16, 0.08, 0.02], fdir: [0.12, 0, 1], up: [0, 1, 0], pole: [0.16, 0.5, 1] } });
+      function lever(p) { var w = sub(mid(p[0], p[1]), A), t = Math.atan2(w[1], w[2]) - Math.asin(UP / len(w)); return [0, Math.sin(t), Math.cos(t)]; }                             // from the hinge along the bar
+      m.at = function (u) {
+        var s = u * (0.4 + 0.6 * u), e = Math.sin(90 * DEG * s), t = mixn(15.96, 27.5, s) * DEG, w = t + 18 * DEG * e, f = (8 + 16 * e) * DEG, d = [0, Math.sin(t), Math.cos(t)], down = [0, -Math.cos(w), Math.sin(w)];
+        var g = add(A, add(mul(d, R), mul([0, d[2], -d[1]], UP)));                                                                            // w: the handle tips with the forearms, f: the hands roll around the grips, so the wrists stay straight
+        return extend(k, { arms: { g: [0.085, g[1], g[2]], fwd: add(mul(down, Math.cos(f)), [-Math.sin(f), 0, 0]), pn: add([-Math.cos(f), 0, 0], mul(down, -Math.sin(f))), pole: lerp([0.9, 0.2, -0.6], [0.5, 0.5, -1], s), grip: GRIP } });
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.frame = { c: [0, 0.80, -0.22], r: 1.45 };
+      m.build = function (scene, M) {
+        var bar = stick(scene, 0.0145, M.steel, 14), sleeve = stick(scene, 0.025, M.steel, 16), collar = stick(scene, 0.036, M.steel, 16), tube = stick(scene, 0.032, M.frame, 16), pg = new T.Group(), hs = [], cs = [], i; scene.add(pg);
+        mesh(scene, gBox(0.44, 0.03, 0.44), M.frame, [0, 0.015, A[2]]); mesh(scene, gBox(0.12, 0.07, 0.10), M.frame, [0, 0.06, A[2]]);
+        mesh(pg, gCyl(0.14, 0.14, 0.04, 32), M.plate, null, null, [Math.PI / 2, 0, 0]); mesh(pg, gCyl(0.105, 0.105, 0.03, 32), M.rubber, [0, 0, 0.036], null, [Math.PI / 2, 0, 0]); mesh(pg, gCyl(0.036, 0.036, 0.03, 16), M.frame, [0, 0, 0.068], null, [Math.PI / 2, 0, 0]);
+        for (i = 0; i < 2; i++) { hs.push(stick(scene, GRIP.r, M.rubber, 14)); cs.push(stick(scene, 0.006, M.steel, 8), stick(scene, 0.006, M.steel, 8)); }
+        return function (K) {
+          var d = lever([K.gripL.p, K.gripR.p]), n = [0, d[2], -d[1]], h = add(A, mul(d, R)), c = add(h, mul(d, 0.215)), low = add(h, mul(n, -0.022));
+          aim(bar, A, c); aim(tube, A, add(A, mul(d, 0.22))); aim(collar, add(h, mul(d, 0.165)), add(h, mul(d, 0.192))); aim(sleeve, add(h, mul(d, 0.18)), add(h, mul(d, 0.42)));
+          pg.position.set(c[0], c[1], c[2]); orientZ(pg, d);
+          [K.gripL, K.gripR].forEach(function (G, j) {
+            var x = mul(norm(G.x), 0.058), a = add(G.p, x), b = sub(G.p, x);
+            aim(hs[j], a, b); aim(cs[j * 2], a, low); aim(cs[j * 2 + 1], b, low);
+          });
+        };
+      };
+      return m;
+    };
     /* hip thrusts off a bench: the shoulder blades turn on the front edge of the pad. The hips start just above the floor and finish in one
        straight line from the shoulders to the knees, with the shins vertical */
     function benchThrust(k, u) {
@@ -4244,6 +4292,7 @@
     MOVES.bar_inverted_row = function () {
       var m = MOVES["db_row~2"](), bar = [0.31, 0.95, -0.028];
       m.at = function (u) {
+        u = u * (0.4 + 0.6 * u);                                                                                                               // the elbows unlock gently
         var b = mixn(16.15, 37.5, u), t = [0, Math.sin(b * DEG), -Math.cos(b * DEG)], n = [0, -t[2], t[1]], a = add([0, 0, 0.897], add(mul(t, 0.0705), mul(n, 0.0718)));      // t: heels to head, n: out of the chest, a: the ankles
         return onBar({ root: { p: add(a, mul(t, 0.866)), r: [b - 90, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], sh: [mixn(0.03, -0.035, u), 0],
           legs: { a: [0.09, a[1], a[2]], fdir: n, up: t, pole: n } }, bar, 1, [mixn(0.3, 0.55, u), -1, 0.2]);
@@ -4722,7 +4771,7 @@
         var p = { root: { p: [0, 0, 0], r: [lean - tuck, 0, 0] }, lumbar: [tuck * 0.65, 0, 0], thorax: [tuck * 0.35, 0, 0], neck: [mixn(0, 6, u), 0, 0], head: [mixn(0, 4, u), 0, 0], sh: [0, 0.01], arms: { dir: [0.2, 1, 0], bend: [0, 0, 1], el: 8 } };
         atShoulder(p, [0, Y - 0.6365, mixn(-0.02, -0.045, u)]);
         H = solve(extend(p, { legs: { f: [0.1, 0], pole: [0, 0, 1] } })).J.hipL;
-        p.legs = { a: add(H, add(mul([-0.035, -Math.cos(t), Math.sin(t)], B.th), mul([0, -Math.cos(k), Math.sin(k)], B.sh))), fdir: [0, -0.9, 0.35], up: [0, 0.35, 0.9], pole: [0.02, Math.sin(t) + 0.2, Math.cos(t) + 1] };
+        p.legs = { a: add(H, add(mul([-0.035, -Math.cos(t), Math.sin(t)], B.th), mul([0, -Math.cos(k), Math.sin(k)], B.sh))), fdir: [0, -0.5, 0.87], up: [0, 0.87, 0.5], pole: [0.02, Math.sin(t) + 0.2, Math.cos(t) + 1] };
         return onBar(p, [0.25, Y, 0.02], 1, [0.4, -0.2, -1]);
       };
       m.k0 = m.at(0); m.k1 = m.at(1);
@@ -4754,8 +4803,9 @@
       m.at = function (u) {
         var L = tiptoe(0.12, 0.14, 0.125, mixn(-20, 50, u)), P = [0.05, L.a[1] + 0.85, L.a[2] - 0.02];
         return extend(m.k0, { root: { p: P, r: [0, 0, 0] }, legL: L, legR: { a: add(P, [-0.09, -0.53, -0.24]), fdir: [0, -0.6, 0.8], up: [0, 0.8, 0.6], pole: [0, -0.2, 1] }, armL: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8, pron: 90, grip: GRIP },
-          armR: { g: [-0.28, 1.32, 0.396], fwd: [0.1, 1, 0], pn: [0, 0, 1], flat: true, curl: 0.05, spread: 0.3, pole: [-1, -1, -0.3] } });
+          armR: { g: [-0.28, 1.575, 0.396], fwd: [0.1, 1, 0], pn: [0, 0, 1], flat: true, curl: 0.05, spread: 0.3, pole: [-0.5, -1, 0] } });
       };
+      var low = m.build; m.build = function (scene, M) { mesh(scene, gBox(0.08, 0.5, 0.08), M.frame, [-0.28, 1.65, 0.45]); return low(scene, M); };                 // a taller post: the hand rests on it at shoulder height
       var a = m.at(0), b = m.at(1); m.k0 = a; m.k1 = b;
       m.heat = { p: ["calves"], s: [], h: ["quads", "glutes", "abs", "forearms"] };
       return m;

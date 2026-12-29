@@ -611,7 +611,7 @@
     "machine_fly": "pec_deck_fly", "machine_fly~0": "one_arm_cable_fly", "machine_fly~2": "band_fly", "machine_reverse_fly~1": "cable_rear_fly", "machine_reverse_fly~2": "rope_face_pull",
     "cable_side_raise~1": "lateral_raise_machine", "db_side_raise~1": "lateral_raise_machine", "cable_side_raise~2": "one_arm_band_raise",
     "wide_pulldown": "lat_pulldown", "wide_pulldown~2": "band_lat_pulldown", "close_pulldown": "v_bar_pulldown", "close_pulldown~1": "underhand_pulldown", "close_pulldown~2": "kneeling_single_pulldown",
-    "seated_row~2": "band_seated_row", "db_row~0": "incline_db_row", "cable_crunch": "kneeling_cable_crunch", "cable_crunch~2": "hanging_knee_lift",
+    "seated_row~2": "band_seated_row", "db_row~0": "incline_db_row", "db_row~1": "two_hand_cable_row", "cable_crunch": "kneeling_cable_crunch", "cable_crunch~2": "hanging_knee_lift",
     "leg_press~1": "barbell_back_squat", "leg_press~2": "db_goblet_squat", "leg_extension": "seated_leg_extension", "leg_extension~0": "heel_goblet_squat", "leg_extension~2": "wall_sit_hold",
     "leg_curl~0": "seated_leg_curl", "calf_raise": "standing_calf_raise", "calf_raise~1": "one_leg_calf_raise"
   };
