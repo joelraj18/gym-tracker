@@ -4241,18 +4241,32 @@
   var UPRIGHT = Math.atan2(B.lumZ + 0.13, B.lumY + B.abd + 0.17) / DEG;
   /* what the joints actually do between the start and the end pose, measured from the solver */
   function jointActs(def) {
-    var A = solve(def.k0).J, B = solve(def.k1).J, out = [];
+    var KA = solve(def.k0), KB = solve(def.k1), A = KA.J, B = KB.J, out = [];
     function mid(J) { return [(J.hipL[0] + J.hipR[0]) / 2, (J.hipL[1] + J.hipR[1]) / 2, (J.hipL[2] + J.hipR[2]) / 2]; }
     function both(name, f, up, dn, one) {
       var d = ["L", "R"].map(function (n) { return [f(A, n), f(B, n)]; }), m = d[0], c = 0;
       d.forEach(function (x) { if (Math.abs(x[1] - x[0]) > 20) c++; if (Math.abs(x[1] - x[0]) > Math.abs(m[1] - m[0])) m = x; });
-      var ch = m[1] - m[0]; if (Math.abs(ch) < 20) return;
-      out.push({ w: Math.abs(ch), t: (c === 1 ? name : name + "s") + " " + Math.round(m[0]) + "° → " + Math.round(m[1]) + "° · " + (ch > 0 ? up : dn) });
+      var ch = m[1] - m[0], a = deg(m[0]), b = deg(m[1]), t; if (Math.abs(ch) < 20) return;
+      if (m[0] > 0 && m[1] < 0) t = a + " in front → " + b + " behind the body";
+      else if (m[0] < 0 && m[1] > 0) t = a + " behind → " + b + " in front of the body";
+      else t = a + " → " + b + " · " + (m[0] < 0 ? "move the arm " + (ch > 0 ? "forward" : "back") : ch > 0 ? up : dn);
+      out.push({ w: Math.abs(ch), t: (c === 1 ? name : name + "s") + " " + t });
     }
+    function deg(a) { return a > 182 ? Math.round(a - 180) + "° past straight" : Math.round(Math.min(180, Math.abs(a))) + "°"; }
+    /* direction of a bone as the pelvis or the rib cage sees it: [sideways, up, forward] */
+    function seen(J, part, a, b) { var q = (J === A ? KA : KB)[part].q, v = norm(sub(J[b], J[a])); return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(function (e) { return dot(v, qrot(q, e)); }); }
     both("Elbow", function (J, n) { return ang3(a3(J["shoulder" + n], J["elbow" + n]), a3(J["wrist" + n], J["elbow" + n])); }, "straighten", "bend");
     both("Knee", function (J, n) { return ang3(a3(J["hip" + n], J["knee" + n]), a3(J["ankle" + n], J["knee" + n])); }, "straighten", "bend");
-    both("Hip", function (J, n) { return ang3(a3(J.chest, J["hip" + n]), a3(J["knee" + n], J["hip" + n])); }, "open (extend)", "close (flex)");
-    both("Shoulder", function (J, n) { return ang3(a3(mid(J), J.chest), a3(J["elbow" + n], J["shoulder" + n])); }, "raise the arm", "lower the arm");
+    /* elbow behind the body: below shoulder height, more than 9° back and not mainly out to the side. Arm overhead: more up than forward */
+    function behind(v) { return v[1] < 0 && v[2] < -0.15 && -2 * v[2] > Math.abs(v[0]); }
+    function overhead(v) { return v[1] > 0 && v[1] > v[2]; }
+    /* hips against the pelvis: 180 = thigh in line with the body, more = past it. Shoulders against the rib cage: 0 = arm along the body, 180 = overhead, minus = on the back side */
+    both("Hip", function (J, n) { var v = seen(J, "pelvis", "hip" + n, "knee" + n); return 180 - Math.atan2(v[2], -v[1]) / DEG; }, "open (extend)", "close (flex)");
+    both("Shoulder", function (J, n) {
+      var v = seen(J, "thorax", "shoulder" + n, "elbow" + n), o = seen(J === A ? B : A, "thorax", "shoulder" + n, "elbow" + n), a = Math.acos(clamp(-v[1], -1, 1)) / DEG;
+      if (overhead(v) || overhead(o)) return a;
+      return behind(v) || (behind(o) && v[2] < 0.15) ? -a : a;      // beside the body counts to the side where the other end of the rep is
+    }, "raise the arm", "lower the arm");
     var la = Math.atan2(A.chest[2] - mid(A)[2], A.chest[1] - mid(A)[1]) / DEG - UPRIGHT, lb = Math.atan2(B.chest[2] - mid(B)[2], B.chest[1] - mid(B)[1]) / DEG - UPRIGHT;
     function lean(a, w) { return Math.round(Math.abs(a)) + "°" + (w ? (a > 0 ? " forward" : " back") : ""); }
     if (Math.abs(lb - la) > 14) out.push({ w: Math.abs(lb - la), t: la * lb < 0 && Math.min(Math.abs(la), Math.abs(lb)) > 1.5 ? "Torso " + lean(la, 1) + " → " + lean(lb, 1) + " from upright" : "Torso " + lean(la) + " → " + lean(lb) + " from upright · " + (lb > la ? "leans forward" : "leans back") });
