@@ -262,7 +262,7 @@
       setSeg("Rth", o.starts.R, l.R.m); setSeg("Rsh", l.R.m, l.R.e); setSeg("Rft", l.R.e, l.R.t);
       setSeg("Sth", o.starts.S, l.S.m); setSeg("Ssh", l.S.m, l.S.e); setSeg("Sft", l.S.e, l.S.t);
       head.setAttribute("cx", X(o.C[0]).toFixed(1)); head.setAttribute("cy", o.C[1].toFixed(1));
-      if (nose) { var nd = P.hd != null ? P.hd : P.tor + (P.tb || 0), np = add(o.C, v(nd + 90, L.head - 1.2)); nose.setAttribute("cx", X(np[0]).toFixed(1)); nose.setAttribute("cy", np[1].toFixed(1)); }
+      if (nose) { var nd = P.hd != null ? P.hd : P.tor + (P.tb || 0), np = add(o.C, v(nd - 90, L.head - 1.2)); nose.setAttribute("cx", X(np[0]).toFixed(1)); nose.setAttribute("cy", np[1].toFixed(1)); }
       shadow.setAttribute("cx", X(o.H[0]).toFixed(1));
       if (ticks.length) { var sft = ((P.tx || 0) % def.ticks + def.ticks) % def.ticks; ticks.forEach(function (tk, i) { var tx = X(def.ticks * i - sft + 2).toFixed(1); tk.setAttribute("x1", tx); tk.setAttribute("x2", tx); }); }
       if (band) { band.setAttribute("x1", X(l.A.t[0]).toFixed(1)); band.setAttribute("y1", l.A.t[1].toFixed(1)); band.setAttribute("x2", X(l.B.t[0]).toFixed(1)); band.setAttribute("y2", l.B.t[1].toFixed(1)); }
@@ -316,40 +316,44 @@
       frames: [0, 90, 180, 270, 360].map(function (a) { return { A: [a, a], B: [a - 35, a - 35] }; })
     },
     walking_lunges: {
-      n: "Walking lunges", view: "side", mode: "loop", dur: 6.4, restAt: 0.2, ticks: 30, hl: ["R", "S"],
+      n: "Walking lunges", view: "side", mode: "loop", dur: 6.4, restAt: 0.1667, ticks: 30, hl: ["R", "S"],
       base: { A: [-6, 14], B: [-2, 16], hx: 120 },
       /* hips stay put on screen; tx is how far the body has walked, so planted feet slide back with the floor.
          R (near leg) lunges first, then S, and the cycle repeats. */
       frames: [
-        { tx: 0, hy: 96, R: { ik: [154, 133], bend: 1, ft: 62 }, S: { ik: [94, 126], bend: 1, ft: 150 } },
-        { tx: 9, hy: 95, R: { ik: [145, 133], bend: 1, ft: 90 }, S: { ik: [86, 122], bend: 1, ft: 150 } },
+        { tx: 0, hy: 96, R: { ik: [154, 133], bend: 1, ft: 62 }, S: { ik: [94, 126], bend: 1, ft: 42 } },
+        { tx: 9, hy: 106, R: { ik: [145, 133], bend: 1, ft: 90 }, S: { ik: [86, 126], bend: 1, ft: 42 } },
         { tx: 33, hy: 82, R: { ik: [121, 133], bend: 1, ft: 90 }, S: { ik: [132, 113], bend: 1, ft: 30 } },
-        { tx: 60, hy: 96, S: { ik: [154, 133], bend: 1, ft: 62 }, R: { ik: [94, 126], bend: 1, ft: 150 } },
-        { tx: 69, hy: 95, S: { ik: [145, 133], bend: 1, ft: 90 }, R: { ik: [86, 122], bend: 1, ft: 150 } },
+        { tx: 60, hy: 96, S: { ik: [154, 133], bend: 1, ft: 62 }, R: { ik: [94, 126], bend: 1, ft: 42 } },
+        { tx: 69, hy: 106, S: { ik: [145, 133], bend: 1, ft: 90 }, R: { ik: [86, 126], bend: 1, ft: 42 } },
         { tx: 93, hy: 82, S: { ik: [121, 133], bend: 1, ft: 90 }, R: { ik: [132, 113], bend: 1, ft: 30 } },
-        { tx: 120, hy: 96, R: { ik: [154, 133], bend: 1, ft: 62 }, S: { ik: [94, 126], bend: 1, ft: 150 } }
+        { tx: 120, hy: 96, R: { ik: [154, 133], bend: 1, ft: 62 }, S: { ik: [94, 126], bend: 1, ft: 42 } }
       ]
     },
     high_knees: {
-      n: "High knees", view: "side", mode: "pp", dur: 0.9, hl: ["R", "S"], base: { tor: 177 },
+      n: "High knees", view: "side", mode: "cycle", dur: 1.1, hl: ["R", "S"], base: { tor: 177, hy: 80 },
       frames: [
         { R: [88, -8, 60], S: [0, 0, 75], A: [-38, -8], B: [48, 100] },
-        { R: [0, 0, 75], S: [88, -8, 60], A: [48, 100], B: [-38, -8] }
+        { R: [0, 0, 75], S: [0, 0, 75], A: [5, 46], B: [5, 46] },
+        { R: [0, 0, 75], S: [88, -8, 60], A: [48, 100], B: [-38, -8] },
+        { R: [0, 0, 75], S: [0, 0, 75], A: [5, 46], B: [5, 46] }
       ]
     },
     butt_kicks: {
-      n: "Butt kicks", view: "side", mode: "pp", dur: 0.9, hl: ["R", "S"], base: { tor: 178 },
+      n: "Butt kicks", view: "side", mode: "cycle", dur: 1.1, hl: ["R", "S"], base: { tor: 178, hy: 80 },
       frames: [
-        { R: [6, -145, 35], S: [0, 0, 80], A: [-38, -8], B: [45, 100] },
-        { R: [0, 0, 80], S: [6, -145, 35], A: [45, 100], B: [-38, -8] }
+        { R: [6, -145, -55], S: [0, 0, 80], A: [-38, -8], B: [45, 100] },
+        { R: [0, 0, 80], S: [0, 0, 80], A: [4, 46], B: [4, 46] },
+        { R: [0, 0, 80], S: [6, -145, -55], A: [45, 100], B: [-38, -8] },
+        { R: [0, 0, 80], S: [0, 0, 80], A: [4, 46], B: [4, 46] }
       ]
     },
     /* ---- warm-up: shoulder mobility ---- */
     band_pull_aparts: {
       n: "Band pull-aparts", view: "front", mode: "pp", dur: 2.4, hold: 0.2, hl: ["Tu"], band: true, base: {},
       frames: [
-        { A: { ik: [127, 54], bend: 1 }, B: { ik: [113, 54], bend: -1 } },
-        { A: { ik: [175, 48], bend: 1, st: 1 }, B: { ik: [65, 48], bend: -1, st: 1 } }
+        { A: { ik: [128, 59], bend: 1, st: 1 }, B: { ik: [112, 59], bend: -1, st: 1 } },
+        { A: { ik: [175, 52], bend: 1, st: 1 }, B: { ik: [65, 52], bend: -1, st: 1 } }
       ]
     },
     wall_slides: {
@@ -391,9 +395,9 @@
       },
       frames: [
         { hx: 120, tor: 180, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } },
-        { hx: 128, tor: 172, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } },
+        { hx: 128, tor: 191, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } },
         { hx: 120, tor: 180, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } },
-        { hx: 112, tor: 188, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } },
+        { hx: 112, tor: 169, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } },
         { hx: 120, tor: 180, R: { ik: [127, 133], st: 1 }, S: { ik: [113, 133], st: 1 } }
       ]
     },
@@ -402,8 +406,8 @@
       n: "Glute bridge", view: "side", mode: "pp", dur: 2.6, hold: 0.2, hl: ["Rth", "Sth", "Tl"], props: [["mat"]],
       base: { tor: -90, hd: -90, A: [90, 90], B: [88, 88] },
       frames: [
-        { hx: 111, hy: 129.5, R: { ik: [147, 133], bend: 1, ft: 90 }, S: { ik: [150, 133], bend: 1, ft: 90 } },
-        { hx: 103, hy: 108.5, tor: -50, R: { ik: [147, 133], bend: 1, ft: 90 }, S: { ik: [150, 133], bend: 1, ft: 90 } }
+        { hx: 111, hy: 129.5, R: { ik: [136, 133], bend: 1, ft: 90 }, S: { ik: [138, 133], bend: 1, ft: 90 } },
+        { hx: 108.8, hy: 117.2, tor: -70, R: { ik: [136, 133], bend: 1, ft: 90 }, S: { ik: [138, 133], bend: 1, ft: 90 } }
       ]
     },
     dead_bug: {
@@ -427,9 +431,9 @@
     /* ---- stretches ---- */
     doorway_chest: {
       n: "Doorway chest stretch", view: "front", mode: "pp", dur: 3.4, hold: 0.3, hl: ["A", "Tu"], props: [["jamb", 150]], base: {
-        A: [90, 180, 180], B: [-8, -8]
+        A: { pts: [[149, 48], [149, 31]] }, B: [-8, -8]
       },
-      frames: [{ tor: 180, hd: 180 }, { tor: 187, hd: 196, B: [-14, -10] }]
+      frames: [{ hx: 120, tor: 180, hd: 180 }, { hx: 125, tor: 184, hd: 192, B: [-14, -10] }]
     },
     cross_body: {
       n: "Cross-body arm stretch", view: "front", mode: "pp", dur: 3.2, hold: 0.3, hl: ["A"], base: {},
@@ -468,14 +472,14 @@
       n: "Wrist stretch", view: "side", mode: "pp", dur: 3.2, hold: 0.3, hl: ["Afa", "Aha"], base: {},
       frames: [
         { A: [10, 14, 14], B: { ik: [118, 85], bend: -1 } },
-        { A: [62, 92, 152], B: { ik: [156, 52], bend: -1 } }
+        { A: [84, 84, 158], B: { ik: [152, 43], bend: -1 } }
       ]
     },
     bicep_wall: {
       n: "Bicep wall stretch", view: "side", mode: "pp", dur: 3.2, hold: 0.3, hl: ["A"], props: [["wall", 82, -1]], base: {
-        A: { ik: [78, 50], st: 1 }
+        A: { ik: [87, 50], st: 1 }, R: { ik: [125, 133], bend: 1, ft: 90 }, S: { ik: [118, 133], bend: 1, ft: 90 }
       },
-      frames: [{ tor: 180, hd: 180, B: [4, 8] }, { tor: 170, hd: 150, B: [20, 40] }]
+      frames: [{ hx: 122, hy: 81.5, tor: 180, hd: 180, B: [4, 8] }, { hx: 119, hy: 81.5, tor: 175, hd: 168, B: [14, 30] }]
     },
     quad_standing: {
       n: "Standing quad stretch", view: "side", mode: "pp", dur: 3.2, hold: 0.3, hl: ["Rth"], props: [["wall", 168, 1]], base: {
@@ -488,11 +492,11 @@
     },
     couch_stretch: {
       n: "Couch stretch", view: "side", mode: "pp", dur: 3.4, hold: 0.3, hl: ["Sth"], props: [["wall", 100, -1], ["mat"]], base: {
-        hy: 104, tor: 180, A: [-20, 23], B: [-12, 28], R: { ik: [160, 133], bend: 1, ft: 90 }
+        R: { ik: [149, 133], bend: 1, ft: 90 }, A: { ik: "R.knee", bend: -1 }, B: { ik: "R.knee", bend: -1 }
       },
       frames: [
-        { hx: 130, S: [-12, -165, -150] },
-        { hx: 120, S: [-12, -165, -150] }
+        { hx: 110.4, hy: 104.2, tor: 158, S: [-5, -173, -173] },
+        { hx: 121.5, hy: 107.5, tor: 180, S: [-30, -173, -173] }
       ]
     },
     toe_touch: {
@@ -533,12 +537,12 @@
     },
     wall_calf: {
       n: "Wall calf stretch", view: "side", mode: "pp", dur: 4.2, hold: 0.16, hl: ["Sth", "Ssh"], props: [["wall", 168, 1]], base: {
-        A: { ik: [166, 52], st: 1 }, B: { ik: [166, 58], st: 1 }
+        A: { ik: [164.5, 54], st: 1, ha: 180 }, B: { ik: [164.5, 58], st: 1, ha: 180 }
       },
       frames: [
-        { hx: 120, hy: 81, tor: 180, hd: 180, R: { ik: [124, 133], bend: 1, ft: 90 }, S: { ik: [116, 133], bend: 1, ft: 90 } },
-        { hx: 112, hy: 85, tor: 152, hd: 150, R: { ik: [138, 133], bend: 1, ft: 90 }, S: { ik: [88, 133], bend: 1, ft: 90 } },
-        { hx: 112, hy: 93, tor: 152, hd: 150, R: { ik: [138, 133], bend: 1, ft: 90 }, S: { ik: [88, 133], bend: 1, ft: 90 } }
+        { hx: 131, hy: 81.5, tor: 180, hd: 180, R: { ik: [138, 133], bend: 1, ft: 90 }, S: { ik: [131, 133], bend: 1, ft: 90 } },
+        { hx: 112, hy: 87, tor: 152, hd: 150, R: { ik: [138, 133], bend: 1, ft: 90 }, S: { ik: [88, 133], bend: 1, ft: 90 } },
+        { hx: 112, hy: 90, tor: 152, hd: 150, R: { ik: [138, 133], bend: 1, ft: 90 }, S: { ik: [88, 133], bend: 1, ft: 90 } }
       ]
     },
     step_drop: {
