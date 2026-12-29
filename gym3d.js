@@ -3316,16 +3316,16 @@
       });
     };
     MOVES.sumo_squat = function () {
-      function hold(P) {                                             // both hands hook under the top plate of one hanging dumbbell
+      function hold(P, z) {                                          // both hands hook under the top plate of one hanging dumbbell, z in front of the shoulders so that the forearms clear hips and thighs
         var S = solve(P).J.shoulderL;
-        return extend(P, { arms: { g: [0.058, S[1] - 0.612, S[2] + 0.05], fwd: [-0.10, -1, 0], pn: [-1, 0, 0], flat: true, curl: 0.62, spread: 0.1, pole: [0.8, 0, -0.6] } });
+        return extend(P, { arms: { g: [0.058, S[1] - 0.60, S[2] + z], fwd: [-0.10, -1, 0], pn: [-1, 0, 0], flat: true, curl: 0.62, spread: 0.1, pole: [1.3, 0, -0.6] } });
       }
-      function key(y, z, lean) {
-        return hold({ root: { p: [0, y, z], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0], sh: [0, 0], arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 },
-          legs: { a: [0.34, 0.08, 0.02], fdir: [0.62, 0, 1], up: [0, 1, 0], pole: [0.75, 0.25, 1] } });
+      function key(y, z, lean, h) {
+        return hold({ root: { p: [0, y, z], r: [lean, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0], sh: [0.02, 0], arms: { dir: [0.13, -1, 0.03], bend: [0, 0, 1], el: 8 },
+          legs: { a: [0.34, 0.08, 0.02], fdir: [0.62, 0, 1], up: [0, 1, 0], pole: [0.75, 0.25, 1] } }, h);
       }
       return def({
-        k0: key(0.885, -0.01, 3), k1: key(0.575, -0.13, 17), tempo: [3, 1, 2],
+        k0: key(0.885, -0.01, 3, 0.15), k1: key(0.575, -0.13, 17, 0.125), tempo: [3, 1, 2],
         frame: { c: [0, 0.8, 0], r: 1.45 },
         views: { tq: [32, 10, 1], front: [0, 8, 1.1], side: [90, 4, 1], grip: [24, 14, 0.36, "hands"], elbow: [20, 8, 0.75, "kneeL"], spine: [90, 4, 0.85, "back"], feet: [10, 22, 0.7, "feet"] },
         cues: six({
@@ -3352,7 +3352,16 @@
       return m;
     }
     MOVES.barbell_rdl = function () { return rdl("db_rdl~0", { x: 0.08 }); };
-    MOVES.db_romanian = function () { return rdl("db_rdl", { x: -0.02 }); };
+    /* the dumbbells slide down the front of the thighs: straight arms, a little forward at the top, close to the shins at the bottom */
+    MOVES.db_romanian = function () {
+      var m = rdl("db_rdl", { x: -0.02 });
+      m.at = function (u) {
+        var a = (17.5 - 33 * u + 12.5 * u * u) * DEG, p = hinge([0, mixn(0.937, 0.858, u), mixn(0.01, -0.324, u)], mixn(3, 66, u));
+        p.arms = overhand(p, [-0.02, -Math.cos(a), Math.sin(a)], 3); return p;
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      return m;
+    };
     MOVES.db_calf_raise = function () {
       function key(deg) {
         var t = deg * DEG, A = [0.10, 0.02 + 0.06 * Math.cos(t) + 0.10 * Math.sin(t), 0.10 + 0.06 * Math.sin(t) - 0.10 * Math.cos(t)];
@@ -4046,6 +4055,77 @@
       m.build = function (scene, M) { flatBench(scene, M, ra[0], ra[2] - 0.50, top); return twoDB(M, scene); };
       return m;
     };
+    /* one-arm cable raise: the pulley stands a little in front of the body, so the cable runs clear of the legs. The free arm hangs beside the body */
+    MOVES.cable_lateral_raise = function () {
+      var m = MOVES.cable_side_raise(), z = 0.13;
+      m.k0 = extend(m.k0, { armL: extend(m.k0.armL, { dir: [-0.11, -0.95, 0.39] }), armR: extend(m.k0.armR, { dir: [0.16, -1, 0.02], el: 8 }) });
+      m.k1 = extend(m.k1, { armR: m.k0.armR });
+      m.heat = { p: ["delts"], s: ["traps"], h: ["abs", "forearms", "glutes"] };
+      m.build = function (scene, M) { var g = new T.Group(), run = cableColumn(g, M, -0.705, 0.14); g.position.z = z; scene.add(g); return function (K) { run({ p: sub(K.gripL.p, [0, 0, z]), x: K.gripL.x }); }; };
+      return m;
+    };
+    /* cross-body hammer curl: the resting arm hangs beside the thigh, the working hand finishes in front of the breastbone */
+    MOVES.cross_body_curl = function () {
+      var m = MOVES["hammer_curl~1"](), P = m.k0, hang = fkArm(P, [0.13, -1, 0.02], 6, 90);
+      m.k0 = extend(P, { armL: hang, armR: hang }); m.k1 = extend(P, { armL: fkArm(P, [0.07, -1, 0.225], 118, 90, [-0.73, 0, 0.68]), armR: hang });
+      m.heat = { p: ["biceps", "forearms"], s: [], h: ["delts", "abs", "glutes"] };
+      return m;
+    };
+    /* single leg hip thrust: the free leg is long, stays level with the working thigh and rises with the hips. The hands rest on the front of the hips */
+    MOVES.single_leg_hip_thrust = function () {
+      var m = MOVES["hip_thrust~2"](), a = m.k0, b = m.k1;
+      m.at = function (u) {
+        var p = extend(mixPose(a, b, u), { legL: { a: [0.12, 0.092, 0.415], fdir: [0.1, 0, 1], up: [0, 1, 0], pole: [0.2, 1, 0.3] } }), K = solve(p), t = norm([0, K.J.kneeL[1] - K.J.hipL[1], K.J.kneeL[2] - K.J.hipL[2]]), f = [0, t[2], -t[1]], A = K.abdomen;
+        p.legR = { a: add(K.J.hipR, add(mul(t, 0.866), [-0.01, 0, 0])), fdir: f, up: mul(t, -1), pole: f };
+        p.arms = { g: add(A.p, qrot(A.q, [0.103, 0.022, 0.138])), fwd: qrot(A.q, [-0.75, -0.37, 0.03]), pn: qrot(A.q, [0.04, -0.06, -1]), flat: true, curl: 0.14, spread: 0.2, pole: [1, 0, 0] };
+        return p;
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["glutes"], s: ["hams", "quads"], h: ["abs", "back"] };
+      return m;
+    };
+    /* a rope on a cable: each fist holds one end below its knob, the two strands meet at a ring `l` away from the hands */
+    function ropeEnds(scene, M, l) {
+      function ball(r, mat) { return mesh(scene, gSphere(), mat, null, [r, r, r]); }
+      var ring = ball(0.016, M.steel), cable = stick(scene, 0.0035, M.plate, 8), ends = [0, 1].map(function () { return { fist: stick(scene, GRIP.r, M.rubber, 14), strand: stick(scene, 0.0125, M.rubber, 14), knob: ball(0.022, M.rubber), bend: ball(0.0145, M.rubber) }; });
+      return function (K, pul) {
+        var c = mid(K.gripL.p, K.gripR.p), r = add(c, mul(norm(sub(pul, c)), l));
+        [K.gripL, K.gripR].forEach(function (G, i) {
+          var x = mul(G.x, dot(G.x, sub(pul, G.p)) > 0 ? 1 : -1), a = sub(G.p, mul(x, 0.062)), b = add(G.p, mul(x, 0.055)), o = ends[i];
+          aim(o.fist, a, b); aim(o.strand, b, r); o.knob.position.set(a[0], a[1], a[2]); o.bend.position.set(b[0], b[1], b[2]);
+        });
+        aim(cable, r, pul); ring.position.set(r[0], r[1], r[2]);
+      };
+    }
+    /* cable pull-through: a wide stance, the rope runs between the legs and the straight arms follow it back between the thighs */
+    MOVES.cable_pull_through = function () {
+      var m = MOVES["db_rdl~2"](), legs = { a: [0.252, 0.08, 0], fdir: [0.42, 0, 1], up: [0, 1, 0], pole: [0.83, 0.3, 1] };
+      m.at = function (u) {
+        var p = extend(hinge([0, mixn(0.918, 0.84, u), mixn(-0.01, -0.28, u)], mixn(2.5, 60, u)), { sh: [0.035, 0], legs: legs }), S = solve(p).J.shoulderL, a = mixn(16.8, -28.4, u) * DEG, x = (0.046 + GRIP.z - S[0]) / 0.641, h = Math.sqrt(1 - x * x), d = [x, -h * Math.cos(a), h * Math.sin(a)];
+        p.arms = { g: reachTo(S, d, LOCK, d, [-1, 0, 0]), fwd: d, pn: [-1, 0, 0], pole: [mixn(1.8, -0.7, u), 0, -1], grip: GRIP };
+        return p;
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["glutes", "hams"], s: [], h: ["lowback", "forearms", "abs", "lats"] };
+      m.build = function (scene, M) { var tw = tower(scene, M, 0, -0.95, 0, 0.18), rope = ropeEnds(scene, M, 0.30); return function (K) { rope(K, tw.pul); }; };
+      return m;
+    };
+    /* ball leg curl: head and shoulder blades stay on the mat, the ball rolls under the heels without slipping, and the hips rise as the knees bend */
+    MOVES.ball_leg_curl = function () {
+      var m = MOVES["leg_curl~1"](), R = 0.30, top = 0.0165, z0 = 0.851, S = [0, 0.13, -0.33], arms = extend(m.k0.arms, { g: [0.305, 0.030, 0.27] });
+      function roll(u) { return -0.12 * u; }                                                       // how far the ball has rolled; the heels move with its upper side, about twice as far
+      m.at = function (u) {
+        var g = mixn(23, 38, u), n = 13 + 0.84 * (g - 20), x = roll(u), al = 8 * DEG + x / R, d = 0.3545 + 0.0275 * Math.pow(1 - u, 8) + 0.0265 * u * u;          // g: slope of the trunk, d: ankles to the middle of the ball. The calves lie on it first, then the heels take over
+        var p = extend(m.k0, { root: { p: [0, 0, 0], r: [-(90 + g), 0, 0] }, neck: [n, 0, 0], head: [n * 0.6, 0, 0], arms: arms, legs: { a: [0.09, top + R + d * Math.cos(al), z0 + x + d * Math.sin(al)], fdir: [0, 1, 0.3], up: [0, 0.3, -1], pole: [0, 1, -0.3] } });
+        atShoulder(p, S); var J = solve(p).J, s = norm([0, J.ankleL[1] - J.kneeL[1], J.ankleL[2] - J.kneeL[2]]), t = [0, s[2], -s[1]], c = Math.cos(8 * DEG), e = Math.sin(8 * DEG);              // s: down the shin, t: across it, where the toes point
+        p.legs = extend(p.legs, { fdir: add(mul(t, c), mul(s, -e)), up: add(mul(s, -c), mul(t, -e)) });
+        return p;
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.heat = { p: ["hams"], s: ["glutes", "calves"], h: ["abs", "lowback"] };
+      m.build = function (scene, M) { scene.add(floorMat(M, 0.9, 2.2, 0.2)); var ball = mesh(scene, gSphere(), M.pad, null, [R, R, R]); return function (K, u) { ball.position.set(0, top + R, z0 + roll(u)); }; };
+      return m;
+    };
 
     /* preacher curl: the pad in front of the chest, under both arms (cable_curl~1 has it beside the body) */
     MOVES.preacher_curl = function () {
@@ -4157,6 +4237,8 @@
   function a3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
   function ang3(a, b) { var l = Math.sqrt(dot3(a, a) * dot3(b, b)) || 1; return Math.acos(clamp(dot3(a, b) / l, -1, 1)) / DEG; }
+  /* J.chest lies on the front of the ribs: seen from the hips it is this many degrees forward in an upright body */
+  var UPRIGHT = Math.atan2(B.lumZ + 0.13, B.lumY + B.abd + 0.17) / DEG;
   /* what the joints actually do between the start and the end pose, measured from the solver */
   function jointActs(def) {
     var A = solve(def.k0).J, B = solve(def.k1).J, out = [];
@@ -4171,8 +4253,9 @@
     both("Knee", function (J, n) { return ang3(a3(J["hip" + n], J["knee" + n]), a3(J["ankle" + n], J["knee" + n])); }, "straighten", "bend");
     both("Hip", function (J, n) { return ang3(a3(J.chest, J["hip" + n]), a3(J["knee" + n], J["hip" + n])); }, "open (extend)", "close (flex)");
     both("Shoulder", function (J, n) { return ang3(a3(mid(J), J.chest), a3(J["elbow" + n], J["shoulder" + n])); }, "raise the arm", "lower the arm");
-    var la = Math.atan2(A.chest[2] - mid(A)[2], A.chest[1] - mid(A)[1]) / DEG, lb = Math.atan2(B.chest[2] - mid(B)[2], B.chest[1] - mid(B)[1]) / DEG;
-    if (Math.abs(lb - la) > 14) out.push({ w: Math.abs(lb - la), t: "Torso " + Math.round(Math.abs(la)) + "° → " + Math.round(Math.abs(lb)) + "° from upright · " + (lb > la ? "leans forward" : "leans back") });
+    var la = Math.atan2(A.chest[2] - mid(A)[2], A.chest[1] - mid(A)[1]) / DEG - UPRIGHT, lb = Math.atan2(B.chest[2] - mid(B)[2], B.chest[1] - mid(B)[1]) / DEG - UPRIGHT;
+    function lean(a, w) { return Math.round(Math.abs(a)) + "°" + (w ? (a > 0 ? " forward" : " back") : ""); }
+    if (Math.abs(lb - la) > 14) out.push({ w: Math.abs(lb - la), t: la * lb < 0 && Math.min(Math.abs(la), Math.abs(lb)) > 1.5 ? "Torso " + lean(la, 1) + " → " + lean(lb, 1) + " from upright" : "Torso " + lean(la) + " → " + lean(lb) + " from upright · " + (lb > la ? "leans forward" : "leans back") });
     var rise = Math.max(B.ankleL[1] - A.ankleL[1], B.ankleR[1] - A.ankleR[1]);
     if (rise > 0.03 && out.every(function (o) { return !/^Knee/.test(o.t); })) out.push({ w: 20, t: "Heels rise " + Math.round(rise * 100) + " cm · ankles point the toes" });
     out.sort(function (a, b) { return b.w - a.w; });
