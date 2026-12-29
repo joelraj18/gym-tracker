@@ -4504,7 +4504,7 @@
       var A = { belly: 0.9, chest: 0.8 };
       function at(u) { return sit({ lumbar: [-1, 0, 0], thorax: [mixn(1, -2, u), 0, 0], sh: [0, 0.004 * u] }); }
       return breath(at, {
-        air: A, beats: [["move", 5, 0, 1, "In", "nose"], ["return", 5, 1, 0, "Out", "mouth"]], say: ["Breathe in gently for 5: belly first, then the ribs widen", "Breathe out for 5: let it flow, don't push"],
+        air: A, beats: [["move", 5, 0, 1, "In", "nose"], ["return", 5, 1, 0, "Out", "mouth"]], say: ["Breathe in for 5: belly first, then the ribs", "Breathe out for 5: let it flow, don't push"],
         frame: { c: [0, 0.74, 0.08], r: 0.98 }, acts: ["In and out are equally long", "6 breaths a minute"], build: plainBench
       });
     };
@@ -4874,7 +4874,8 @@
         x.fillStyle = col; x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 1.4 * d; x.stroke(); x.fill(); x.restore();
       }
     }
-    this.tag(x, d, (still ? b[4] : b[4] + " · " + b[5]).toUpperCase() + " " + left, still ? a[0] : z[0], (still ? a[1] : z[1]) + 18 * d, col);
+    var lying = z[1] < a[1] - 10 * d, o = still && !lying ? a : z;      // someone lying down breathes upward: the words go above the arrow, clear of the face
+    this.tag(x, d, (still ? b[4] : b[4] + " · " + b[5]).toUpperCase() + " " + left, o[0], o[1] + (lying ? -12 : 18) * d, col);
   };
   SP.tag = function (x, d, text, cx, cy, col) {
     if (!text) return;
@@ -4909,8 +4910,9 @@
     if (!list.length) return;
     x.save(); x.font = "700 " + 10.5 * d + "px -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif"; x.textBaseline = "middle";
     var cx0 = list.reduce(function (s, i) { return s + i.x; }, 0) / list.length, h = 18 * d, gap = 3 * d;
+    var hx = this.def.air ? this.proj(J.head, v)[0] - cx0 : 0, one = Math.abs(hx) > 50 * d ? +(hx < 0) : -1;      // breathing while lying down: all names on the side of the feet, so that the face stays clear
     [0, 1].forEach(function (side) {
-      var col = list.filter(function (i) { return (i.x <= cx0) === (side === 0); }).sort(function (a, b) { return a.y - b.y; }), y = -1e9;
+      var col = list.filter(function (i) { return one < 0 ? (i.x <= cx0) === (side === 0) : side === one; }).sort(function (a, b) { return a.y - b.y; }), y = -1e9;
       col.forEach(function (it) {
         it.ly = Math.max(it.y, y + h + gap, 6 * d + h / 2); y = it.ly;
       });

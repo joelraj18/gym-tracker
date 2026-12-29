@@ -5,7 +5,8 @@
 ![The Gym Tracker home screen, with its three plans: 7-Day Gym, 6-Day Gym and Dumbbells Only](preview.jpg)
 
 Three workout plans that run entirely in the browser. Pick a plan, tap a day to see its warm-up, workout, cool-down,
-tips and checklist, log your sets, and keep a streak going. It is plain HTML, CSS and JavaScript, with no build
+tips and checklist, log your sets, and keep a streak going. Three more pages have stretches for long hours of sitting,
+exercises for a tension headache, and guided breathing. It is plain HTML, CSS and JavaScript, with no build
 step, no framework and nothing to install.
 
 | Plan | Address | What it is |
@@ -14,11 +15,38 @@ step, no framework and nothing to install.
 | 6-Day Gym | [`#6-day`](https://joelraj18.github.io/gym-tracker/#6-day) | The classic split: chest, back, legs, shoulders, arms, legs and abs. Sunday off |
 | Dumbbells Only | [`#dumbbells`](https://joelraj18.github.io/gym-tracker/#dumbbells) | A pair of dumbbells, no bench and no machines. Sunday off |
 
+## Stretch & Breathe
+
+| Page | Address | What it is |
+| --- | --- | --- |
+| Sitting Too Long | [`#sitting`](https://joelraj18.github.io/gym-tracker/#sitting) | Eight stretches for hours spent upright on a bench or chair |
+| Headache Relief | [`#headache`](https://joelraj18.github.io/gym-tracker/#headache) | Seven exercises for a tight neck, shoulders and jaw. It starts with the signs that need a doctor instead |
+| Breathing | [`#breathing`](https://joelraj18.github.io/gym-tracker/#breathing) | Six breathing exercises. A circle grows and shrinks to set the pace |
+
+Every exercise has a 3D demo, five form videos and a timer. The timer counts holds, sides and breaths, and checks the
+exercise off when it ends. It pauses while the page is hidden, and keeps the screen on in browsers that allow it.
+
+This is general information, not medical advice. It draws on these pages:
+
+- Warning signs: NHS on [headaches](https://www.nhs.uk/symptoms/headaches/),
+  [tension headaches](https://www.nhs.uk/conditions/tension-headaches/) and [back pain](https://www.nhs.uk/conditions/back-pain/)
+- Neck exercises: [Cambridge University Hospitals](https://www.cuh.nhs.uk/patient-information/neck-exercises-and-advice/) and
+  [Berkshire Healthcare](https://www.berkshirehealthcare.nhs.uk/advice/cervicogenic-headaches)
+- Breaks from sitting: [Heart Foundation New Zealand](https://www.heartfoundation.org.nz/about-us/news/blogs/simple-ways-to-be-more-active-at-home-or-in-the-office)
+- The figure-4 stretch: [Cleveland Clinic](https://health.clevelandclinic.org/piriformis-syndrome-stretches-exercises)
+- Breathing: [NHS](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/),
+  [American Lung Association](https://www.lung.org/lung-health-diseases/wellness/breathing-exercises), Cleveland Clinic on
+  [belly](https://my.clevelandclinic.org/health/articles/9445-diaphragmatic-breathing),
+  [box](https://health.clevelandclinic.org/box-breathing-benefits), [4-7-8](https://health.clevelandclinic.org/4-7-8-breathing) and
+  [pursed-lip](https://my.clevelandclinic.org/health/treatments/9443-pursed-lip-breathing) breathing, and
+  [Stanford's study](https://pmc.ncbi.nlm.nih.gov/articles/PMC9873947) of the double-inhale sigh
+
 ## 3D form demos
 
-Every workout and every alternative has a 3D demo: 169 moves in all, the 108 original ones and 61 added for the two new
-plans and for corrected form. `BETTER` in `plans.js` lists which originals are replaced. Each demo runs for 30 seconds
-at 30 frames per second, which is 900 frames. None of those frames are stored as pictures or video. The browser works
+Every workout, every alternative and every stretch and breathing exercise has a 3D demo: 190 moves in all, the 108
+original ones and 82 added for the new plans and pages and for corrected form. `BETTER` in `plans.js` lists which
+originals are replaced. A workout demo runs for 30 seconds at 30 frames per second, which is 900 frames. Stretches and
+breathing exercises run for 24 to 60 seconds. None of those frames are stored as pictures or video. The browser works
 out each pose and draws it live.
 
 Drag to rotate the figure. The buttons change the camera, the speed, the direction arrows and the muscle colours.
@@ -35,8 +63,9 @@ To change a video, edit its id in `videos.js`. The id is the part after `v=` or 
 
 ## Where the log is kept
 
-Each plan has its own log, saved in the browser it was typed into (`localStorage`). Logs do not sync between devices, and
-clearing the browser's site data erases them.
+Each plan has its own log, saved in the browser it was typed into (`localStorage`). The check marks on the Stretch &
+Breathe pages are saved the same way and start fresh every day. Nothing syncs between devices, and clearing the
+browser's site data erases it all.
 
 ## Run it on your computer
 
@@ -48,8 +77,9 @@ Then open http://localhost:8000/.
 
 ## Change something
 
-1. Edit the file. The 7-Day Gym (days, exercises, weights and tips) is in `data.js`, the other two plans are in `plans.js`.
-2. In `index.html`, change `?v=20261229-4` on the stylesheet and script tags to the current date, so browsers
+1. Edit the file. The 7-Day Gym (days, exercises, weights and tips) is in `data.js`, the other two plans are in
+   `plans.js`, and the stretches and breathing exercises are in `calm.js`.
+2. In `index.html`, change `?v=20261229-5` on the stylesheet and script tags to the current date, so browsers
    fetch the new files instead of their saved copies.
 3. Push to `main`. GitHub Pages publishes the `main` branch from `/ (root)`.
 
@@ -59,15 +89,16 @@ If you rename the repository, update its address in the `og:` tags in `index.htm
 
 | File | What it is |
 | --- | --- |
-| `index.html` | Page shell: home screen, plan page and video player |
+| `index.html` | Page shell: home screen, plan page, stretch and breathing pages, and video player |
 | `app.css` | All styling, light and dark |
-| `app.js` | The interface: home screen, days, set logging, timers, streaks |
+| `app.js` | The interface: home screen, days, set logging, timers, streaks, stretch and breathing pages |
 | `data.js` | The 7-Day Gym: days, exercises, alternatives, tips and muscles, plus the warm-ups, stretches and handbook |
 | `plans.js` | The list of plans, and the exercises, days and tips of the 6-Day Gym and Dumbbells Only |
+| `calm.js` | The Stretch & Breathe pages: exercises, timers, tips and safety notes |
 | `videos.js` | Which YouTube videos belong to which exercise, and who made them |
 | `reel.js` | The in-page video player |
 | `poses.js` | 2D figures for the warm-ups and stretches |
-| `gym3d.js` | 3D engine, the 169 moves, the pose solver and the software renderer |
+| `gym3d.js` | 3D engine, the 190 moves, the pose solver and the software renderer |
 | `gym3d-fig.js` | The 3D figure's body and head |
 | `three.min.js` | [three.js](https://threejs.org) r159, MIT licence. Keep this version: later ones dropped the build this site uses |
 | `img/` | Start and end photos and muscle maps from the original plan, start and end stills of the added 3D demos, the home card pictures and the treadmill guide |

@@ -89,7 +89,7 @@
         }
       ],
       tips: [
-        ["Get up often", "Stand up and move for a minute or two every 30 to 45 minutes. Set a reminder if you forget."],
+        ["Get up often", "Stand up and move for 2 to 3 minutes every 30 minutes. Set a reminder if you forget."],
         ["Sit well", "Feet flat, hips a little higher than your knees, weight on both sit bones. No position is good for hours, so keep changing it."],
         ["No backrest?", "On a bench your back muscles work the whole time. Lean on something now and then, or stand for a while."],
         ["How it should feel", "A gentle pull that eases as you breathe. Hold still, never bounce, and stop before it hurts."]
