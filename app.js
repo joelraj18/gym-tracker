@@ -464,7 +464,7 @@
   function altHTML(e) {
     if (!e.alt || !e.alt.length) return "";
     return '<section class="alts" aria-label="Alternatives to ' + esc(e.n) + '"><div class="alts-h"><h4>Alternatives</h4>' +
-      '<p>Station taken, or the movement doesn’t feel right? Swap in one of these and keep the same sets, reps and tempo. Start light and leave 1–2 reps in reserve.</p></div><div class="alt-g">' +
+      '<p>Station taken, or the movement doesn’t feel right? Swap in one of these and keep the same sets and reps. Each 3D view shows the speed to move at. Start light and leave 1–2 reps in reserve.</p></div><div class="alt-g">' +
       e.alt.map(function (a, i) {
         return '<article class="alt"><div class="alt-top"><span class="alt-ic">' + (KIND[a[0]] || I.dumbbell) + '</span><div><h5>' + esc(a[1]) + "</h5><small>" + esc(a[2]) + "</small></div></div><p>" + esc(a[3]) + "</p>" +
           '<div class="alt-m" hidden></div><div class="alt-a">' + (G3 && G3.has(altMove(e, i)) ? '<button class="alt-3d" data-act="alt3d" data-i="' + i + '" aria-expanded="false">3D view</button>' : "") + '<button class="alt-use" data-act="alt" data-i="' + i + '" aria-pressed="false">Swap in</button>' +
@@ -811,7 +811,7 @@
       var ex3 = exList(dayOf(sel)).filter(function (x) { return x.id === ae.getAttribute("data-ex"); })[0];
       box.hidden = !open; a.setAttribute("aria-expanded", String(open)); a.textContent = open ? "Hide 3D" : "3D view";
       if (open && ex3 && !box.firstChild) {
-        box.innerHTML = '<div class="g3-host" data-move="' + altMove(ex3, +ai3) + '" data-t="[' + ex3.t.join(",") + ']" data-label="' + esc(ex3.alt[+ai3][1]) + ' in 3D"></div>';
+        box.innerHTML = '<div class="g3-host" data-move="' + altMove(ex3, +ai3) + '" data-label="' + esc(ex3.alt[+ai3][1]) + ' in 3D"></div>';
         mount3d(card);
       }
       return;
