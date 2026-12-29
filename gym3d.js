@@ -174,7 +174,7 @@
       }
       var Xh = cross(Yh, Zh), gp = gq;
       K["uarm" + n] = { p: S, q: qYZ(u, bend) };
-      K["farm" + n] = { p: E, q: qYZ(f, Zh) };
+      K["farm" + n] = { p: E, q: qYZ(f, A.fz ? M(A.fz) : Zh) };
       K["hand" + n] = { p: W, q: qbasis(Xh, Yh, Zh) };
       K["fing" + n] = fingerPose(extend(A, { grip: grip }));
       K["grip" + n] = { p: add(add(W, mul(Yh, gp.y)), mul(Zh, gp.z)), x: Xh, y: Yh, z: Zh };
@@ -219,6 +219,9 @@
     }
     return o;
   }
+
+  /* how far a full breath swells the belly and the ribs (share of their depth), and how deep the back lies behind the spine */
+  var AIR = { belly: 0.17, chest: 0.075, back: 0.10 };
 
   /* the pose of a move at u (0 = start, 1 = end): a straight blend of its two poses, unless the move draws its own path with at(u) */
   function poseAt(d, u) { return d.at ? d.at(u) : mixPose(d.k0, d.k1, u); }
@@ -267,7 +270,7 @@
     if (MAT) return MAT;
     function m(c, rough, metal) { return new T.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal || 0 }); }
     MAT = { skin: m(SKIN, 0.58), cloth: m(CLOTH, 0.74), band: m(0x34343b, 0.6), shoe: m(0x26262b, 0.55), sole: m(0xe6e6ea, 0.7), hair: m(0x1d1512, 0.9), eye: m(0x15100d, 0.4), sock: m(0x3a3a41, 0.9),
-      pad: m(0x2a2a2f, 0.55), frame: m(0x9ba1a9, 0.42, 0.35), steel: m(0xcfd3d9, 0.3, 0.55), plate: m(0x1c1c20, 0.7), rubber: m(0x26262a, 0.9), mat: m(0x3a3a40, 0.9), stack: m(0x55595f, 0.5, 0.3) };
+      pad: m(0x2a2a2f, 0.55), wood: m(0xc29a6b, 0.72), pillow: m(0xe9e9ee, 0.92), frame: m(0x9ba1a9, 0.42, 0.35), steel: m(0xcfd3d9, 0.3, 0.55), plate: m(0x1c1c20, 0.7), rubber: m(0x26262a, 0.9), mat: m(0x3a3a40, 0.9), stack: m(0x55595f, 0.5, 0.3) };
     return MAT;
   }
   function mesh(parent, g, material, pos, scale, rot) {
@@ -381,11 +384,11 @@
   function paintMat(kind, U) {
     var m = new T.MeshStandardMaterial({ color: 0xffffff, roughness: kind === "body" ? 0.66 : 0.6, metalness: 0 });
     m.onBeforeCompile = function (sh) {
-      sh.uniforms.uSkin = U.uSkin; sh.uniforms.uDark = kind === "body" ? U.uCloth : U.uHair; sh.uniforms.uHeatCol = U.uHeatCol; sh.uniforms.uHoldCol = U.uHoldCol; sh.uniforms.uBlink = U.uBlink; sh.uniforms.uHeat = U.uHeat; sh.uniforms.uHold = U.uHold;
+      sh.uniforms.uSkin = U.uSkin; sh.uniforms.uDark = kind === "body" ? U.uCloth : U.uHair; sh.uniforms.uHeatCol = U.uHeatCol; sh.uniforms.uHoldCol = U.uHoldCol; sh.uniforms.uBlink = U.uBlink; sh.uniforms.uHeat = U.uHeat; sh.uniforms.uHold = U.uHold; sh.uniforms.uSide = U.uSide;
       sh.uniforms.uOff = { value: kind === "body" ? new T.Vector3() : new T.Vector3().fromArray(figGeo().headOff) };
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec4 aInfo; uniform float uHeat[16]; uniform float uHold[16]; uniform vec3 uOff; varying vec3 vRest; varying vec3 vInfo;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position + uOff; int g3i = int(aInfo.x + 0.5); vInfo = vec3(uHeat[g3i] * aInfo.y / 255.0, aInfo.z / 255.0, uHold[g3i] * aInfo.y / 255.0);");
+        .replace("#include <common>", "#include <common>\nattribute vec4 aInfo; uniform float uHeat[16]; uniform float uHold[16]; uniform float uSide; uniform vec3 uOff; varying vec3 vRest; varying vec3 vInfo;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position + uOff; int g3i = int(aInfo.x + 0.5); vInfo = vec3(uHeat[g3i] * aInfo.y / 255.0, aInfo.z / 255.0, uHold[g3i] * aInfo.y / 255.0); if (uSide != 0.0) vInfo.x *= smoothstep(-0.015, 0.03, vRest.x * uSide);");
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\n" + paintGLSL(kind))
         .replace("#include <color_fragment>", "#include <color_fragment>\nvec4 g3p = g3paint(vRest); vec3 g3c = mix(g3p.rgb, g3p.rgb * vec3(1.04, 0.80, 0.76), (1.0 - vInfo.y) * 0.55 * (1.0 - g3p.a)); g3c = mix(g3c, uHeatCol, vInfo.x * 0.66); g3c = mix(g3c, uHoldCol, vInfo.z * 0.58); diffuseColor.rgb = g3c * (0.32 + 0.68 * vInfo.y);")
@@ -399,7 +402,7 @@
   /* ───────── the athlete ───────── */
   function Figure() {
     var M = mats(), root = new T.Group(), parts = {}, self = this, S = gSphere(), F = window.GYM3D_FIG, G = figGeo();
-    var U = { uSkin: { value: new T.Color(SKIN) }, uCloth: { value: new T.Color(CLOTH) }, uHair: { value: new T.Color(HAIR) }, uHeatCol: { value: new T.Color(0xff7a14) }, uHoldCol: { value: new T.Color(0x1f8fff) }, uBlink: { value: 0 }, uHeat: { value: new Float32Array(16) }, uHold: { value: new Float32Array(16) } };
+    var U = { uSkin: { value: new T.Color(SKIN) }, uCloth: { value: new T.Color(CLOTH) }, uHair: { value: new T.Color(HAIR) }, uHeatCol: { value: new T.Color(0xff7a14) }, uHoldCol: { value: new T.Color(0x1f8fff) }, uBlink: { value: 0 }, uHeat: { value: new Float32Array(16) }, uHold: { value: new Float32Array(16) }, uSide: { value: 0 } };   // uSide: 1 = only the left side lights up, -1 = only the right
     function part(name) { var g = new T.Group(); parts[name] = g; root.add(g); return g; }
     function ell(p, mat, c, s, rot) { return mesh(p, S, mat, c, s, rot); }
 
@@ -500,6 +503,15 @@
         else if (o.name === "abdomen") o.scale.set(1 + 0.5 * k * br, 1, 1 + 0.9 * k * br);
       });
       var ph = (t % 4.3) / 0.16; U.uBlink.value = ph < 1 ? Math.sin(ph * Math.PI) : 0;
+    };
+    /* breathing demos: u = how full the lungs are. The belly swells forward and the ribs widen, the back stays where it is */
+    this.air = function (u, A) {
+      bones.forEach(function (o) {
+        var b = o.name === "abdomen" ? AIR.belly * A.belly * u : o.name === "thorax" ? AIR.chest * A.chest * u : 0, v;
+        if (!b) return;
+        o.scale.set(1 + (o.name === "thorax" ? 0.6 : 0.25) * b, 1, 1 + b);
+        v = new T.Vector3(0, 0, AIR.back * b).applyQuaternion(o.quaternion); o.position.add(v);
+      });
     };
     this.dispose = function () { body.material.dispose(); };
   }
@@ -2782,6 +2794,7 @@
         var I = shade(nx, ny, nz) * gain, r, gg, bb;
         if (kind) {
           var hh = uHeat[info[i * 4]] * info[i * 4 + 1] / 255 * 0.66, hd = uHold[info[i * 4]] * info[i * 4 + 1] / 255 * 0.58, ao = 0.32 + 0.68 * info[i * 4 + 2] / 255;
+          if (Uh.uSide.value) hh *= clamp((x * Uh.uSide.value + 0.015) / 0.045, 0, 1);
           r = base[i * 3]; gg = base[i * 3 + 1]; bb = base[i * 3 + 2];
           r += (heatCol[0] - r) * hh; gg += (heatCol[1] - gg) * hh; bb += (heatCol[2] - bb) * hh;
           r += (holdCol[0] - r) * hd; gg += (holdCol[1] - gg) * hd; bb += (holdCol[2] - bb) * hd;
@@ -4147,6 +4160,395 @@
       });
     };
   })();
+
+  /* ───────── stretches and breathing: sitting too long, headache, breathing ─────────
+     Shown on a plain bench without a back. Muscles light up where the stretch is felt. */
+  (function () {
+    var SEAT = 0.42, HIP = SEAT + 0.108, LAP = [0.125, 0.578, 0.27];
+    var STRETCH = { p: "Stretching", s: "Also", mv: " · stretch", as: " · stretch", move: "Ease in", ret: "Ease out", stay: "HOLD · BREATHE",
+      key: '<u style="color:#30d158">Green arrow</u> into the stretch · <u style="color:#ff9f0a">amber arrow</u> back · <u style="color:#1f8fff">blue HOLD</u> stay there and breathe' };
+    function words(o) { return extend(STRETCH, o || {}); }
+    function plainBench(scene, M) {
+      mesh(scene, gPad(1.13, 0.03, 0.36, 0.014), M.wood, [0, SEAT - 0.0276, -0.02]);
+      [1, -1].forEach(function (s) { mesh(scene, gBox(0.05, SEAT - 0.05, 0.30), M.plate, [s * 0.44, (SEAT - 0.05) / 2, -0.02]); });
+      mesh(scene, gBox(0.84, 0.05, 0.04), M.plate, [0, SEAT - 0.09, -0.02]);
+      return function () {};
+    }
+    /* sitting tall, feet flat, palms on the thighs */
+    function lap(o) { return extend({ g: LAP, fwd: [-0.12, -0.05, 1], pn: [0, -1, 0], flat: true, curl: 0.16, spread: 0.3, pole: [1, -0.5, -0.5] }, o || {}); }
+    function sit(o) {
+      return extend({ root: { p: [0, HIP, -0.02], r: [0, 0, 0] }, lumbar: [0, 0, 0], thorax: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], sh: [0, 0], arms: lap(),
+        legs: { a: [0.13, 0.08, 0.42], yaw: 8, pole: [0.12, 0.5, 1] } }, o || {});
+    }
+    /* one repetition per line of text, so a loop shows them all */
+    function full(o) { o.len = o.len || o.cues.length * (o.beats || o.tempo).reduce(function (a, b) { return a + (o.beats ? b[1] : b); }, 0); return def(o); }
+    function pathOf(at, o) { o.at = at; o.k0 = at(0); o.k1 = at(1); return full(o); }
+    /* a hand resting on something that moves: point, finger direction and palm direction in the frame of a body part */
+    function on(F, p, fwd, pn, o) { return extend({ g: add(F.p, qrot(F.q, p)), fwd: qrot(F.q, fwd), pn: qrot(F.q, pn), flat: true, curl: 0.2, spread: 0.2 }, o || {}); }
+    /* a palm on top of thigh n, at share f of its length, r = distance from the bone, out = to the outside */
+    function onThigh(K, n, f, o) {
+      o = o || {}; var s = n === "L" ? 1 : -1, H = K.J["hip" + n], t = norm(sub(K.J["knee" + n], H)), up = norm(perp([0, 1, 0], t));
+      return extend({ g: add(add(H, mul(t, B.th * f)), add(mul(up, o.r == null ? 0.062 : o.r), [s * (o.out || 0), 0, 0])), fwd: norm(add(t, o.turn || [0, 0, 0])), pn: mul(up, -1), flat: true, curl: 0.14, spread: 0.25, pole: [o.side == null ? s : o.side, -0.4, -0.5] }, o.arm || {});
+    }
+    var SITV = { tq: [38, 12, 1], front: [0, 8, 1], side: [90, 5, 1], back: [180, 12, 1], top: [0, 70, 1], grip: [40, 26, 0.45, "gripL"], elbow: [30, 10, 0.5, "head"], spine: [100, 6, 0.62, "back"], feet: [30, 16, 0.5, "feet"] };
+    var NAMES = { grip: "Hands", elbow: "Neck" };
+
+    /* ── sitting too long ── */
+    MOVES.seat_catcow = function () {
+      return full({
+        k0: sit({ root: { p: [0, HIP + 0.014, -0.02], r: [-17, 0, 0] }, lumbar: [22, 0, 0], thorax: [27, 0, 0], neck: [17, 0, 0], head: [13, 0, 0], sh: [0.035, 0.004], arms: lap({ g: [0.13, 0.575, 0.33] }) }),
+        k1: sit({ root: { p: [0, HIP - 0.015, -0.02], r: [17, 0, 0] }, lumbar: [-16, 0, 0], thorax: [-15, 0, 0], neck: [-3, 0, 0], head: [-4, 0, 0], sh: [-0.03, -0.006], arms: lap({ g: [0.13, 0.575, 0.33] }) }),
+        beats: [["move", 4, 0, 1, "Breathe in, open"], ["return", 4, 1, 0, "Breathe out, round"]], frame: { c: [0, 0.76, 0.08], r: 0.98 }, views: extend(SITV, { tq: [58, 10, 1] }), words: words({ go: ["Open", "Round"], p: "Moving", mv: " · moves", views: NAMES, key: '<u style="color:#30d158">Green arrow</u> breathe in and open · <u style="color:#ff9f0a">amber arrow</u> breathe out and round' }),
+        cues: [
+          { t: "Sit near the front of the bench, feet flat, hands on your knees", v: "tq", pins: ["gripL", "gripR"] },
+          { t: "Breathe in: tip your pelvis forward and open your chest", v: "side", pins: ["chest"] },
+          { t: "Breathe out: tuck your pelvis and round your back, chin down", v: "side", pins: ["back", "lowback"] },
+          { t: "Pelvis first, then lower back, upper back and neck", v: "spine", pins: ["lowback", "back"] },
+          { t: "Shoulders stay loose, away from your ears", v: "front", pins: ["shoulderL", "shoulderR"] },
+          { t: "Slow and smooth, only as far as it feels good", v: "tq", pins: ["hips"] }],
+        acts: ["Pelvis rocks about 35°", "The whole back opens and rounds", "One breath each way"], heat: { p: ["back", "lowback"], s: ["abs"], h: [] }, trail: [["chest"]], build: plainBench
+      });
+    };
+    MOVES.seat_twist = function () {
+      function at(u) {
+        return sit({ lumbar: [0, 0, 7 * u], thorax: [-2, 0, 33 * u], neck: [0, 0, 13 * u], head: [0, 0, 17 * u],
+          armR: { g: [0.165, 0.588, 0.235], fwd: [0.42, -0.12, 0.9], pn: [0.1, -1, 0], flat: true, curl: 0.2, spread: 0.2, pole: [-0.6, -0.8, 0.5] },
+          armL: { g: [0.245, SEAT + 0.002, -0.145], fwd: [0.45, 0, -0.9], pn: [0, -1, 0], fz: [-0.45, 0, 0.9], flat: true, curl: 0.06, spread: 0.5, pole: [0.5, 0.1, -1] } });
+      }
+      return pathOf(at, {
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 0.78, 0.08], r: 0.98 }, views: extend(SITV, { grip: [60, 24, 0.5, "gripR"] }), words: words({ go: ["Turn left", "Turn back"], views: NAMES }),
+        cues: [
+          { t: "Sit tall. Right hand on your left thigh, left hand behind you", v: "tq", pins: ["gripL", "gripR"] },
+          { t: "Breathe in and grow taller through the top of your head", v: "side", pins: ["head"] },
+          { t: "Breathe out and turn your ribs to the left, the head follows last", v: "tq", pins: ["chest"] },
+          { t: "Hips and knees stay facing forward, both sit bones heavy", v: "front", pins: ["kneeL", "kneeR"] },
+          { t: "The hands only guide. Never pull yourself further round", v: "grip", pins: ["gripR"] },
+          { t: "Hold, breathe slowly, come back and repeat on the other side", v: "tq", pins: ["back"] }],
+        acts: ["Ribs turn about 40°", "Hips stay facing forward", "The head follows last"], heat: { p: ["back", "abs"], s: ["lowback"], h: [] }, trail: [["shoulderL", "shoulderR"]], build: plainBench
+      });
+    };
+    MOVES.chest_clasp = function () {
+      function pose(o) {
+        function hand(s) { return { g: [s * -0.004, o.y + s * 0.006, o.z], fwd: [s * -0.10, o.f[1], o.f[2]], pn: [-s, 0, 0], flat: true, curl: 0.55, spread: 0, pole: o.pole ? [s * o.pole[0], o.pole[1], o.pole[2]] : [s, 0, -0.4] }; }
+        return standing({ root: { p: [0, 0.945, 0], r: [o.lean, 0, 0] }, lumbar: [o.lum, 0, 0], thorax: [o.thx, 0, 0], neck: [o.neck, 0, 0], head: [0, 0, 0], sh: o.sh, armL: hand(1), armR: hand(-1) });
+      }
+      return full({
+        k0: pose({ lean: 0, lum: 0, thx: 2, neck: 0, sh: [0, 0], y: 0.90, z: -0.185, f: [0, -0.96, 0.1] }), k1: pose({ lean: 1, lum: -2, thx: -11, neck: 5, sh: [-0.05, -0.012], y: 0.942, z: -0.412, f: [0, -0.8, -0.6] }),
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 1.08, -0.02], r: 1.16 }, views: { tq: [128, 12, 1], front: [0, 8, 1], side: [90, 5, 1], back: [180, 10, 1], grip: [150, 16, 0.36, "gripL"], elbow: [28, 8, 0.5, "chest"], spine: [90, 4, 0.6, "chest"], feet: [30, 14, 0.5, "feet"] }, words: words({ go: ["Down & back", "Let go"], views: { grip: "Hands", elbow: "Chest" } }),
+        cues: [
+          { t: "Stand tall, clasp your hands behind you (or hold a towel)", v: "tq", pins: ["gripL", "gripR"] },
+          { t: "Roll your shoulders back and down, away from your ears", v: "back", pins: ["shoulderL", "shoulderR"] },
+          { t: "Straighten your arms and slide the knuckles down and back", v: "side", pins: ["gripL"] },
+          { t: "Lift your breastbone, the front of the shoulders opens", v: "elbow", pins: ["chest"] },
+          { t: "Ribs stay down, don't arch your lower back or push your chin out", v: "side", pins: ["lowback", "head"] },
+          { t: "Hold and breathe into your chest", v: "tq", pins: ["chest"] }],
+        heat: { p: ["chest", "delts"], s: ["biceps"], h: ["back"] }, build: function () { return function () {}; }
+      });
+    };
+    MOVES.blade_squeeze = function () {
+      function arms(d) { return { dir: d, bend: [0, 0, 1], el: 92, pron: 90, curl: 0.45, spread: 0.1 }; }
+      return full({
+        k0: sit({ thorax: [3, 0, 0], sh: [0.03, 0.004], arms: arms([0.16, -1, 0.06]) }), k1: sit({ thorax: [-5, 0, 0], neck: [2, 0, 0], sh: [-0.06, -0.018], arms: arms([0.40, -1, -0.52]) }),
+        beats: [["move", 1, 0, 1, "Squeeze"], ["hold", 5, 1, 1, "Hold"], ["return", 1.5, 1, 0, "Let go"], ["rest", 1.5, 0, 0, "Rest"]], frame: { c: [0, 0.80, 0.04], r: 0.98 }, views: extend(SITV, { tq: [150, 14, 1], back: [180, 8, 0.72], grip: [30, 20, 0.6, "hands"], elbow: [150, 16, 0.55, "elbowL"], spine: [172, 8, 0.55, "back"] }), words: words({ go: ["Back & down", "Let go"], p: "Working", s: "Stretching", mv: " · squeeze", stay: "HOLD · SQUEEZE", views: { grip: "Arms", elbow: "Elbows" } }),
+        cues: [
+          { t: "Sit tall, elbows bent at your sides, hands relaxed", v: "tq", pins: ["elbowL", "elbowR"] },
+          { t: "Slide your shoulder blades back and down, into your back pockets", v: "spine", pins: ["back"] },
+          { t: "Squeeze as if holding a pencil between them, about half strength", v: "back", pins: ["back"] },
+          { t: "Shoulders stay low, neck long and relaxed", v: "elbow", pins: ["shoulderL", "shoulderR"] },
+          { t: "Don't arch your lower back or push your chin forward", v: "side", pins: ["lowback", "head"] },
+          { t: "Hold 5 seconds, keep breathing, then let go completely", v: "tq", pins: ["back"] }],
+        heat: { p: ["back", "traps"], s: [], h: [] }, build: plainBench
+      });
+    };
+    MOVES.seat_fig4 = function () {
+      function at(u) {
+        return sit({ root: { p: [0, HIP - 0.012 * u, -0.02], r: [mixn(3, 31, u), 0, 0] }, lumbar: [mixn(0, 4, u), 0, 0], thorax: [0, 0, 0], neck: [mixn(0, -9, u), 0, 0], head: [mixn(0, -4, u), 0, 0],
+          legR: { a: [-0.12, 0.08, 0.42], yaw: 5, pole: [-0.05, 0.5, 1] }, legL: { a: [-0.175, 0.628, 0.335], fdir: [0.1, 0.18, 1], up: [1, 0.1, -0.1], pole: [1, 0.05, 0.35] },
+          armR: { g: [-0.215, 0.665, 0.29], fwd: [0.12, -0.25, 1], pn: [0.25, -1, 0], flat: true, curl: 0.35, spread: 0.1, pole: [-1, 0, -0.5] }, armL: { g: [0.19, 0.668, 0.325], fwd: [0.25, -0.1, 1], pn: [0, -1, 0], flat: true, curl: 0.3, spread: 0.1, pole: [1, 0.1, -0.5] } });
+      }
+      return pathOf(at, {
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 0.74, 0.08], r: 0.98 }, views: extend(SITV, { tq: [32, 16, 1], side: [-90, 6, 1], grip: [10, 34, 0.68, "ankleL"], elbow: [30, 20, 0.72, "kneeL"], spine: [-95, 5, 0.75, "back"], feet: [-30, 14, 0.5, "ankleR"] }), words: words({ go: ["Lean forward", "Come up"], views: { grip: "Ankle", elbow: "Knee" } }),
+        cues: [
+          { t: "Rest your left ankle on your right thigh, just above the knee", v: "tq", pins: ["ankleL"] },
+          { t: "Pull the toes of the top foot up, that protects the knee", v: "grip", pins: ["footL"] },
+          { t: "Sit tall first and let the left knee sink out to the side", v: "elbow", pins: ["kneeL"] },
+          { t: "Lean forward from the hips with a long, flat back", v: "side", pins: ["hips", "chest"] },
+          { t: "Stop at a stretch deep in the left buttock, never at knee pain", v: "tq", pins: ["hipL"] },
+          { t: "Hold, breathe, then change legs", v: "tq", pins: ["hips"] }],
+        acts: ["Torso leans forward about 30°", "Bend at the hips, back stays long", "Toes of the top foot pulled up"], side: 1, heat: { p: ["glutes"], s: ["lowback"], h: [] }, trail: [["chest"]], build: plainBench
+      });
+    };
+    MOVES.seat_ham = function () {
+      function at(u) {
+        var z = 0.055, p = sit({ root: { p: [0, HIP + 0.015, z], r: [mixn(4, 38, u), 0, 0] }, lumbar: [mixn(0, 3, u), 0, 0], neck: [mixn(0, -12, u), 0, 0], head: [mixn(0, -5, u), 0, 0],
+          legL: { a: [0.12, 0.092, z + 0.743], fdir: [0.08, 0.92, 0.36], up: [0, 0.42, -0.9], pole: [0.05, 1, 0.3] }, legR: { a: [-0.14, 0.08, 0.44], yaw: 8, pole: [-0.12, 0.5, 1] } }), K = solve(p);
+        p.armL = onThigh(K, "L", mixn(0.60, 0.92, u), { out: 0.004 }); p.armR = onThigh(K, "R", mixn(0.60, 0.84, u), { out: 0.004 });
+        return p;
+      }
+      return pathOf(at, {
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 0.74, 0.24], r: 1.0 }, views: extend(SITV, { tq: [48, 12, 1], grip: [60, 24, 0.55, "gripL"], elbow: [70, 10, 0.6, "kneeL"], feet: [60, 10, 0.45, "footL"], spine: [90, 5, 0.85, "hips"] }), words: words({ go: ["Lean forward", "Come up"], views: { grip: "Hands", elbow: "Knee" } }),
+        cues: [
+          { t: "Sit on the front edge, left leg long, heel on the floor, toes up", v: "tq", pins: ["footL"] },
+          { t: "The other foot stands flat under its knee", v: "front", pins: ["footR"] },
+          { t: "Sit tall, then tip forward from the hips, chest leads", v: "side", pins: ["hips", "chest"] },
+          { t: "Keep your back long. A round back takes the stretch away", v: "spine", pins: ["back", "lowback"] },
+          { t: "Knee straight but not forced, hands rest on your thighs", v: "elbow", pins: ["kneeL"] },
+          { t: "Hold a gentle pull behind the thigh, then change legs", v: "tq", pins: ["kneeL"] }],
+        acts: ["Torso leans forward about 35°", "Bend at the hips, back stays long", "Knee almost straight"], side: 1, heat: { p: ["hams"], s: ["calves"], h: ["lowback"] }, trail: [["chest"]], build: plainBench
+      });
+    };
+    MOVES.kneel_hip = function () {
+      var KN = [-0.10, 0.062, -0.02];                                     // the right knee stays on this spot
+      function at(u) {
+        var a = mixn(-1, 12, u) * DEG, tuck = mixn(0, -8, u), H = add(KN, [0, B.th * Math.cos(a), B.th * Math.sin(a)]);
+        var p = standing({ root: { p: add(H, [B.hipW, 0, 0]), r: [tuck, 0, 0] }, lumbar: [mixn(0, 5, u), 0, 0], thorax: [mixn(0, 2, u), 0, 0], neck: [mixn(0, 1, u), 0, 0], head: [0, 0, 0], sh: [0, 0],
+          legR: { a: add(KN, [0, 0.013, -B.sh]), fdir: [0, -0.12, -1], up: [0, -1, 0.12], pole: [0, -0.4, 1] }, legL: { a: [0.12, 0.08, 0.46], yaw: 5, pole: [0.05, 0.6, 1] } }), K = solve(p);
+        p.armL = onThigh(K, "L", 0.80, { out: 0.01 }); p.armR = onThigh(K, "L", 0.62, { out: -0.02, side: -1, r: 0.066, turn: [0.45, 0, 0] });
+        return p;
+      }
+      return pathOf(at, {
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 0.72, 0.06], r: 0.98 }, views: { tq: [-52, 10, 1], front: [0, 8, 1], side: [-90, 4, 1], back: [180, 12, 1], top: [0, 70, 1], grip: [30, 24, 0.5, "gripL"], elbow: [-90, 5, 0.55, "hips"], spine: [-90, 4, 0.75, "lowback"], feet: [-60, 10, 0.5, "kneeR"] }, words: words({ go: ["Glide forward", "Back"], views: { grip: "Hands", elbow: "Hips", feet: "Knee" } }),
+        cues: [
+          { t: "Kneel on something soft, one foot in front, knees at about 90°", v: "tq", pins: ["kneeR"] },
+          { t: "Stand tall over the back knee, hands on the front thigh", v: "side", pins: ["hips", "chest"] },
+          { t: "Squeeze the buttock of the kneeling side, tuck your tailbone", v: "elbow", pins: ["hips"] },
+          { t: "Keep that tuck and glide forward a few centimetres", v: "side", pins: ["hips"] },
+          { t: "Don't arch your lower back to go further", v: "spine", pins: ["lowback"] },
+          { t: "Feel it at the front of the back hip, hold, then change sides", v: "tq", pins: ["hipR"] }],
+        acts: ["Hips glide forward about 10 cm", "Pelvis tucks under a little", "Upper body stays upright"], side: -1, heat: { p: ["quads"], s: [], h: ["glutes"] }, trail: [["hips"]], build: function (scene, M) { scene.add(floorMat(M, 0.62, 1.35, -0.02)); return function () {}; }
+      });
+    };
+    MOVES.back_bend = function () {
+      function at(u) {
+        var p = standing({ root: { p: [0, 0.945 - 0.004 * u, 0.055 * u], r: [mixn(0, -7, u), 0, 0] }, lumbar: [mixn(0, -15, u), 0, 0], thorax: [mixn(0, -11, u), 0, 0], neck: [mixn(0, -4, u), 0, 0], head: [mixn(0, -3, u), 0, 0], sh: [mixn(-0.01, -0.035, u), 0],
+          legs: { f: [0.12, 0], yaw: 9, pole: [0.1, 0, 1] } }), P = solve(p).pelvis;
+        p.armL = on(P, [0.082, 0.095, -0.112], [-0.28, -0.95, -0.05], [0, 0.03, 1], { curl: 0.18, pole: [0.75, 0, -1] });
+        p.armR = on(P, [-0.082, 0.095, -0.112], [0.28, -0.95, -0.05], [0, 0.03, 1], { curl: 0.18, pole: [-0.75, 0, -1] });
+        return p;
+      }
+      return pathOf(at, {
+        tempo: [2, 2, 2], frame: { c: [0, 1.04, 0], r: 1.14 }, views: { tq: [62, 10, 1], front: [0, 8, 1], side: [90, 4, 1], back: [180, 10, 1], grip: [160, 12, 0.45, "hips"], elbow: [90, 6, 0.55, "chest"], spine: [90, 4, 0.6, "lowback"], feet: [30, 12, 0.75, "kneeL"] }, words: words({ go: ["Bend back", "Come up"], move: "Bend back", ret: "Come up", views: { grip: "Hands", elbow: "Neck" } }),
+        cues: [
+          { t: "Stand up, feet hip-width, hands on the back of your hips", v: "tq", pins: ["gripL", "gripR"] },
+          { t: "Look straight ahead and stand tall first", v: "side", pins: ["head"] },
+          { t: "Bend backwards over your hands, hips move slightly forward", v: "side", pins: ["hips", "lowback"] },
+          { t: "Knees stay straight, weight over the middle of the feet", v: "feet", pins: ["kneeL", "kneeR"] },
+          { t: "Don't throw your head back, it moves with your chest", v: "elbow", pins: ["head"] },
+          { t: "Pause 2 seconds, come up and repeat", v: "tq", pins: ["lowback"] }],
+        heat: { p: ["abs"], s: ["chest"], h: ["glutes", "lowback"] }, trail: [["chest"]], build: function () { return function () {}; }
+      });
+    };
+
+    /* ── headache: the neck and the head, shown close up ── */
+    var FACE = { c: [0, 1.10, 0.02], r: 0.56 }, NECK = { traps: "Neck & upper traps", back: "Upper back" };
+    var NECKV = { tq: [38, 8, 1], front: [0, 4, 1], side: [90, 3, 1], back: [180, 8, 1], top: [0, 72, 1], grip: [30, 10, 0.62, "head"], elbow: [70, 6, 0.55, "head"], spine: [140, 10, 0.75, "head"], feet: [30, 12, 1.55, "hips"] };
+    function nwords(o) { return words(extend({ names: NECK }, o || {})); }
+    MOVES.chin_tuck = function () {
+      return full({
+        k0: sit({ thorax: [5, 0, 0], neck: [24, 0, 0], head: [-27, 0, 0], sh: [0.012, 0.004] }), k1: sit({ thorax: [-2, 0, 0], neck: [-9, 0, 0], head: [13, 0, 0], sh: [-0.012, -0.004] }),
+        beats: [["move", 1, 0, 1, "Slide back"], ["hold", 5, 1, 1, "Hold"], ["return", 1.5, 1, 0, "Let go"], ["rest", 1.5, 0, 0, "Rest"]], frame: FACE, views: extend(NECKV, { tq: [66, 6, 1], grip: [90, 3, 0.6, "head"], elbow: [90, 3, 0.8, "head"], spine: [120, 6, 0.8, "head"] }),
+        words: nwords({ go: ["Slide back", "Let go"], p: "Working", mv: " · works", s: "Stretching", stay: "HOLD · BREATHE", names: { traps: "Back of the neck", back: "Upper back" }, views: { grip: "Face", elbow: "Neck", feet: "Whole body" } }),
+        acts: ["Head slides back 4–5 cm", "Chin drops a little", "Eyes stay level"],
+        cues: [
+          { t: "Sit tall and look straight ahead", v: "tq", pins: ["head"] },
+          { t: "Slide your whole head straight back, as if making a double chin", v: "side", pins: ["head"] },
+          { t: "The chin moves back and slightly down. Don't look up or down", v: "grip", pins: [] },
+          { t: "Feel it at the base of your skull and along the back of the neck", v: "spine", pins: ["head"] },
+          { t: "Shoulders and jaw stay relaxed", v: "front", pins: ["shoulderL", "shoulderR"] },
+          { t: "Hold 5 seconds, let go and repeat", v: "tq", pins: [] }],
+        heat: { p: ["traps"], s: [], h: [] }, trail: [["head"]], build: plainBench
+      });
+    };
+    /* the hand that lies on the head travels with it. p, f, n: palm centre, fingers and palm direction in the head's own frame */
+    function handOnHead(p, K, side, o) { p["arm" + side] = on(K.head, o.p, o.f, o.n, { curl: o.curl == null ? 0.3 : o.curl, spread: 0.12, pole: o.pole }); return p; }
+    MOVES.neck_side = function () {
+      function at(u) {
+        var p = sit({ thorax: [-1, 0, 0], neck: [0, 21 * u, 0], head: [2 * u, 17 * u, 0], shL: [0, -0.008 * u], shR: [0, 0.012],
+          armL: { g: [0.275, SEAT + 0.002, -0.02], fwd: [0.35, 0, 0.94], pn: [0, -1, 0], fz: [-0.35, 0, -0.94], flat: true, curl: 0.06, spread: 0.4, pole: [1, 0, -0.6] } }), K = solve(p);
+        return handOnHead(p, K, "R", { p: [0.012, 0.212, 0.012], f: [0.93, -0.36, -0.05], n: [-0.36, -0.93, 0], curl: 0.3, pole: [-1, 0.35, 0.1] });
+      }
+      return pathOf(at, {
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 1.06, 0.02], r: 0.62 }, views: extend(NECKV, { tq: [16, 8, 1], grip: [24, 14, 0.62, "head"], elbow: [8, 6, 0.8, "chest"], spine: [180, 10, 0.9, "head"], feet: [30, 12, 1.5, "hips"] }), words: nwords({ go: ["Ear to shoulder", "Come up"], views: { grip: "Hand", elbow: "Shoulder", spine: "Neck", feet: "Whole body" } }),
+        acts: ["Ear moves about 35° toward the shoulder", "Nose stays forward", "Left shoulder stays low"],
+        cues: [
+          { t: "Sit tall, left hand on the bench. It keeps the shoulder down", v: "tq", pins: ["gripL"] },
+          { t: "Let your right ear sink toward your right shoulder", v: "front", pins: ["head"] },
+          { t: "Keep your nose pointing forward, don't turn or drop the chin", v: "tq", pins: ["head"] },
+          { t: "Rest your right hand on your head. Don't pull", v: "grip", pins: ["gripR"] },
+          { t: "Feel it from the left side of the neck down to the shoulder", v: "elbow", pins: ["shoulderL"] },
+          { t: "Hold, breathe, come up slowly and change sides", v: "tq", pins: [] }],
+        side: 1, heat: { p: ["traps"], s: [], h: [] }, trail: [["head"]], build: plainBench
+      });
+    };
+    MOVES.neck_levator = function () {
+      function at(u) {
+        var p = sit({ thorax: [mixn(-1, 2, u), 0, 0], neck: [23 * u, 6 * u, -22 * u], head: [14 * u, 3 * u, -20 * u], shL: [0, -0.008 * u], shR: [0.01, 0.012],
+          armL: { g: [0.275, SEAT + 0.002, -0.02], fwd: [0.35, 0, 0.94], pn: [0, -1, 0], fz: [-0.35, 0, -0.94], flat: true, curl: 0.06, spread: 0.4, pole: [1, 0, -0.6] } }), K = solve(p);
+        return handOnHead(p, K, "R", { p: [-0.006, 0.170, -0.062], f: [0.90, -0.34, -0.28], n: [-0.12, -0.62, 0.78], curl: 0.36, pole: [-0.8, 0.5, 0.6] });
+      }
+      return pathOf(at, {
+        tempo: [2.5, 5, 2.5], frame: { c: [0, 1.06, 0.02], r: 0.62 }, views: extend(NECKV, { tq: [-32, 8, 1], grip: [-60, 18, 0.62, "head"], elbow: [150, 14, 0.7, "head"], spine: [160, 12, 0.85, "head"], side: [-90, 4, 1], feet: [30, 12, 1.5, "hips"] }), words: nwords({ go: ["Nose to armpit", "Come up"], names: { traps: "Back of the neck", back: "Shoulder blade" }, views: { grip: "Hand", elbow: "Neck", spine: "Rear close", feet: "Whole body" } }),
+        acts: ["Head turns about 40°", "Nose drops toward the armpit", "Left shoulder stays low"],
+        cues: [
+          { t: "Sit tall, left hand on the bench", v: "front", pins: ["gripL"] },
+          { t: "Turn your head halfway to the right", v: "tq", pins: ["head"] },
+          { t: "Drop your nose toward your right armpit", v: "tq", pins: ["head"] },
+          { t: "Rest your right hand on the back of your head. Don't pull", v: "grip", pins: ["gripR"] },
+          { t: "Feel it at the back left of the neck, down to the shoulder blade", v: "spine", pins: ["shoulderL"] },
+          { t: "Hold, breathe, come up slowly and change sides", v: "tq", pins: [] }],
+        side: 1, heat: { p: ["traps"], s: ["back"], h: [] }, trail: [["head"]], build: plainBench
+      });
+    };
+    MOVES.neck_turn = function () {
+      function at(u) { var a = mixn(-1, 1, u); return sit({ thorax: [-2, 0, 0], neck: [-2, 0, 32 * a], head: [4, 0, 31 * a] }); }
+      return pathOf(at, {
+        beats: [["move", 4, 0, 1, "Turn left"], ["return", 4, 1, 0, "Turn right"]], frame: FACE, views: extend(NECKV, { tq: [0, 10, 1], grip: [0, 4, 0.62, "head"], elbow: [150, 10, 0.7, "head"], spine: [180, 10, 0.85, "head"] }), words: nwords({ p: "Moving", mv: " · turns", names: { traps: "Neck", back: "Upper back" }, views: { grip: "Face", elbow: "Neck", spine: "Rear close", feet: "Whole body" } }),
+        acts: ["Head turns about 60° to each side", "Chin stays level"],
+        cues: [
+          { t: "Sit tall and draw your chin gently back", v: "tq", pins: ["head"] },
+          { t: "Turn slowly to one side, as if looking over your shoulder", v: "side", pins: [] },
+          { t: "Keep the chin level, don't tilt your head", v: "front", pins: ["head"] },
+          { t: "Shoulders stay still and low", v: "tq", pins: ["shoulderL", "shoulderR"] },
+          { t: "Stop where it gets tight, breathe out, turn to the other side", v: "elbow", pins: [] },
+          { t: "Slow means about 4 seconds each way. Stop if you feel dizzy", v: "tq", pins: [] }],
+        heat: { p: ["traps"], s: [], h: [] }, trail: [["head"]], build: plainBench
+      });
+    };
+    MOVES.shoulder_roll = function () {
+      /* one full circle: forward, up, back, down. u runs once round */
+      function at(u) { var a = u * 2 * Math.PI, f = 0.036 * Math.cos(a), y = 0.004 + 0.036 * Math.sin(a); return sit({ thorax: [2.5 * Math.cos(a), 0, 0], sh: [f, y] }); }
+      return pathOf(at, {
+        beats: [["roll", 4, 0, 1, "Roll back"]], frame: { c: [0, 1.02, 0.02], r: 0.66 }, views: extend(NECKV, { tq: [58, 8, 1], grip: [90, 4, 0.7, "shoulderL"], elbow: [30, 8, 0.75, "shoulderL"], spine: [170, 12, 0.85, "back"], feet: [30, 12, 1.4, "hips"] }), words: nwords({ p: "Moving", mv: " · moves", views: { grip: "Shoulder", elbow: "Collarbone", spine: "Rear close", feet: "Whole body" }, key: '<u style="color:#30d158">Green arrow</u> shows the way round: up, back, down · dashed line = the circle' }),
+        acts: ["Shoulders circle about 7 cm", "Up, back and down"],
+        cues: [
+          { t: "Sit or stand tall, arms heavy", v: "tq", pins: ["shoulderL"] },
+          { t: "Lift both shoulders toward your ears", v: "front", pins: ["shoulderL", "shoulderR"] },
+          { t: "Roll them back, the shoulder blades come together", v: "spine", pins: ["back"] },
+          { t: "Let them slide all the way down", v: "grip", pins: ["shoulderL"] },
+          { t: "Make the circles big and slow, breathe in up and out down", v: "tq", pins: [] },
+          { t: "Head still, jaw loose", v: "side", pins: ["head"] }],
+        heat: { p: ["traps"], s: [], h: [] }, trail: [["shoulderL", "shoulderR"]], build: plainBench
+      });
+    };
+    MOVES.skull_rub = function () {
+      function at(u) {
+        var a = u * 2 * Math.PI, dx = 0.007 * Math.cos(a), dy = 0.007 * Math.sin(a), p = sit({ thorax: [-2, 0, 0], neck: [7, 0, 0], head: [6, 0, 0], sh: [-0.005, 0.03] }), K = solve(p);
+        [["L", 1], ["R", -1]].forEach(function (q) { var s = q[1]; handOnHead(p, K, q[0], { p: [s * (0.092 + dx), 0.063 + dy, -0.030], f: [0, 0.96, -0.25], n: [s * -0.75, 0.15, 0.64], curl: 0.3, pole: [s, 0.25, 0.25] }); });
+        return p;
+      }
+      return pathOf(at, {
+        beats: [["roll", 4, 0, 2, "Small circles"]], frame: { c: [0, 1.10, 0], r: 0.60 }, views: extend(NECKV, { tq: [145, 10, 1], grip: [180, 4, 0.5, "head"], elbow: [140, 8, 0.6, "head"], spine: [180, 10, 0.9, "head"], feet: [30, 12, 1.5, "hips"] }), words: nwords({ p: "Massaging", mv: " · massage", names: { traps: "Skull base" }, views: { grip: "Thumbs", elbow: "Neck", spine: "Rear close", feet: "Whole body" }, key: "Small circles, about one per second" }),
+        acts: ["Small thumb circles", "Firm but comfortable"],
+        cues: [
+          { t: "Rest your fingers on the back of your head, elbows wide", v: "tq", pins: ["elbowL", "elbowR"] },
+          { t: "Your thumbs find the two hollows just under the skull", v: "grip", pins: [] },
+          { t: "Press gently up into the hollows and make small, slow circles", v: "grip", pins: [] },
+          { t: "Firm but never painful. Stop if it makes the headache worse", v: "elbow", pins: [] },
+          { t: "Move the thumbs a little outward, then back to the middle", v: "spine", pins: [] },
+          { t: "Shoulders down, breathe slowly for a minute", v: "front", pins: ["shoulderL", "shoulderR"] }],
+        heat: { p: ["traps"], s: [], h: [] }, trail: [], build: plainBench
+      });
+    };
+    MOVES.temple_rub = function () {
+      /* u 0–2: eight circles on the temples, then a slide down; u 2–4: eight on the jaw muscles, then back up */
+      function at(u) {
+        var a = u * 4 * Math.PI, k = u < 2 ? ease(clamp((u - 1.8) / 0.2, 0, 1)) : 1 - ease(clamp((u - 3.8) / 0.2, 0, 1)), dy = 0.007 * Math.sin(a), dz = 0.007 * Math.cos(a), p = sit({ thorax: [3, 0, 0], neck: [5, 0, 0], head: [6, 0, 0], sh: [0.03, 0.005] }), K = solve(p);
+        [["L", 1], ["R", -1]].forEach(function (q) { var s = q[1]; handOnHead(p, K, q[0], { p: [s * 0.078, mixn(0.078, -0.022, k) + dy, mixn(0.082, 0.108, k) + dz], f: [s * -0.10, mixn(0.90, 0.72, k), mixn(-0.42, -0.68, k)], n: [s * -1, -0.08, 0.06], curl: 0.1, pole: [s * 0.55, -1, 0.35] }); });
+        return p;
+      }
+      return pathOf(at, {
+        beats: [["roll", 4, 0, 1, "Temples"], ["roll", 4, 1, 2, "Temples"], ["roll", 4, 2, 3, "Jaw muscles"], ["roll", 4, 3, 4, "Jaw muscles"]], lines: 1, len: 32,
+        frame: { c: [0, 1.10, 0.04], r: 0.58 }, views: extend(NECKV, { tq: [34, 8, 1], grip: [40, 8, 0.6, "head"], elbow: [20, 6, 0.6, "head"], spine: [90, 4, 0.8, "head"], feet: [30, 12, 1.5, "hips"] }), words: nwords({ views: { grip: "Fingers", elbow: "Face", spine: "Side close", feet: "Whole body" }, key: "Small circles, about two seconds each" }),
+        acts: ["Small circles with the fingertips", "Light pressure", "Teeth apart"],
+        cues: [
+          { t: "Put two or three fingertips on each temple", v: "tq", pins: [] },
+          { t: "Make small, slow circles with light pressure, shoulders down", v: "grip", pins: [] },
+          { t: "Slide down to the jaw muscles in front of your ears", v: "tq", pins: [] },
+          { t: "Let your jaw hang loose, teeth apart, and breathe out slowly", v: "elbow", pins: [] }],
+        heat: { p: [], s: [], h: [] }, trail: [], build: plainBench
+      });
+    };
+
+    /* ── breathing: the belly and the ribs fill with the breath (def.air), the phases are the real seconds ── */
+    var AIRV = { tq: [40, 8, 1], front: [0, 6, 1], side: [90, 4, 1], back: [180, 10, 1], top: [0, 70, 1], grip: [50, 12, 0.6, "belly"], elbow: [30, 4, 0.42, "head"], spine: [90, 4, 0.55, "belly"], feet: [30, 14, 0.5, "feet"] };
+    function awords(o) {
+      return extend({ p: "Fills first", s: "Fills after", h: "Relaxed", mv: " · fills", as: " · widen", hd: " · relaxed", names: { abs: "Belly", chest: "Ribs", traps: "Neck & shoulders" }, views: { grip: "Belly", elbow: "Face", spine: "Side close", feet: "" },
+        key: '<u style="color:#30d158">Green arrow</u> breathe in · <u style="color:#ff9f0a">amber arrow</u> breathe out · <u style="color:#1f8fff">blue</u> hold, no strain' }, o || {});
+    }
+    function breath(at, o) {
+      var t = o.beats.reduce(function (a, b) { return a + b[1]; }, 0);
+      o.lines = 1; o.len = t * Math.max(1, Math.round(30 / t)); o.views = extend(AIRV, o.views || {}); o.words = awords(o.words); o.heat = o.heat || { p: ["abs"], s: ["chest"], h: [] };
+      o.cues = o.beats.map(function (b, i) { return { t: o.say[i], v: "tq", pins: [] }; });
+      return pathOf(at, o);
+    }
+    /* how far the surface of belly or ribs comes forward at lung volume u (z = where it lies with empty lungs) */
+    function swell(share, z, u) { return share * u * (z + AIR.back); }
+    function palmsUp(o) { return extend({ g: [0.150, 0.642, 0.25], fwd: [-0.10, -0.02, 1], pn: [0.12, 1, 0], flat: true, curl: 0.38, spread: 0.1, pole: [1, -0.6, -0.4] }, o || {}); }
+
+    MOVES.belly_breath = function () {
+      var A = { belly: 1.25, chest: 0.25 }, Y = 0.146;
+      function at(u) {
+        var p = { root: { p: [0, Y, 0.02], r: [-90, 0, 0] }, lumbar: [2, 0, 0], thorax: [0, 0, 0], neck: [6, 0, 0], head: [2, 0, 0], sh: [-0.005, 0], arms: lap(), legs: { a: [0.115, 0.092, 0.40], fdir: [0.12, 0, 1], up: [0, 1, 0], pole: [0.12, 1, 0.2] } }, K = solve(p);
+        p.armL = on(K.abdomen, [0.030, 0.052, 0.106 + swell(AIR.belly * A.belly, 0.12, u)], [-0.96, 0.10, -0.16], [-0.06, 0, -1], { curl: 0.16, pole: [1, -0.9, 0.25] });
+        p.armR = on(K.thorax, [-0.030, 0.150, 0.106 + swell(AIR.chest * A.chest, 0.12, u)], [0.93, 0.26, -0.10], [0.04, 0, -1], { curl: 0.16, pole: [-1, -0.9, 0.2] });
+        return p;
+      }
+      return breath(at, {
+        air: A, beats: [["move", 4, 0, 1, "In", "nose"], ["return", 6, 1, 0, "Out", "mouth"]], say: ["Breathe in through your nose, the belly rises", "Breathe out through soft, pursed lips, the belly sinks"],
+        frame: { c: [0, 0.27, -0.06], r: 0.86 }, views: { tq: [58, 18, 1], side: [90, 5, 1], front: [20, 30, 1], back: [180, 24, 1], grip: [70, 24, 0.55, "belly"], spine: [90, 6, 0.6, "belly"], elbow: [120, 20, 0.5, "head"] },
+        acts: ["Lower hand rises", "Upper hand stays still", "6 breaths a minute"], heat: { p: ["abs"], s: [], h: [] }, words: { p: "Rises and sinks", mv: " · rises" },
+        build: function (scene, M) { scene.add(floorMat(M, 0.72, 1.86, -0.12)); mesh(scene, gPad(0.42, 0.052, 0.30, 0.022), M.pillow, [0, 0.040, -0.76]); return function () {}; }
+      });
+    };
+    MOVES.even_breath = function () {
+      var A = { belly: 0.9, chest: 0.8 };
+      function at(u) { return sit({ lumbar: [-1, 0, 0], thorax: [mixn(1, -2, u), 0, 0], sh: [0, 0.004 * u] }); }
+      return breath(at, {
+        air: A, beats: [["move", 5, 0, 1, "In", "nose"], ["return", 5, 1, 0, "Out", "mouth"]], say: ["Breathe in gently for 5: belly first, then the ribs widen", "Breathe out for 5: let it flow, don't push"],
+        frame: { c: [0, 0.74, 0.08], r: 0.98 }, acts: ["In and out are equally long", "6 breaths a minute"], build: plainBench
+      });
+    };
+    MOVES.box_breath = function () {
+      var A = { belly: 0.9, chest: 0.9 };
+      function at(u) { return sit({ lumbar: [-1, 0, 0], thorax: [mixn(1, -2, u), 0, 0], sh: [0, 0.004 * u], arms: palmsUp() }); }
+      return breath(at, {
+        air: A, beats: [["move", 4, 0, 1, "In", "nose"], ["hold", 4, 1, 1, "Hold"], ["return", 4, 1, 0, "Out", "mouth"], ["rest", 4, 0, 0, "Hold"]], say: ["Breathe in through your nose for 4", "Hold for 4, throat and shoulders soft", "Breathe out for 4", "Hold empty for 4, stay relaxed"],
+        frame: { c: [0, 0.74, 0.08], r: 0.98 }, views: { tq: [-36, 8, 1] }, acts: ["Four equal sides of a box", "One round = 16 seconds"], build: plainBench
+      });
+    };
+    MOVES.breath_478 = function () {
+      var A = { belly: 1.15, chest: 0.6 }, Y = 0.146;
+      function at(u) {
+        return { root: { p: [0, Y, 0.06], r: [-90, 0, 0] }, lumbar: [1, 0, 0], thorax: [0, 0, 0], neck: [6, 0, 0], head: [2, 0, 0], sh: [-0.006, 0],
+          arms: { g: [0.36, 0.066, -0.075], fwd: [0.18, 0, 1], pn: [0, 1, 0], flat: true, curl: 0.42, spread: 0.1, pole: [1, 0.15, -0.1] }, legs: { a: [0.125, 0.100, 0.918], fdir: [0.32, 0.92, 0.22], up: [0, 0.22, -0.95], pole: [0.25, 1, 0] } };
+      }
+      return breath(at, {
+        air: A, beats: [["move", 4, 0, 1, "In", "nose"], ["hold", 7, 1, 1, "Hold"], ["return", 8, 1, 0, "Out", "mouth"]], say: ["Breathe in quietly through your nose for 4", "Hold gently for 7", "Breathe out through your mouth for 8, with a soft whoosh"],
+        frame: { c: [0, 0.22, 0.05], r: 1.06 }, views: { tq: [60, 20, 1], side: [90, 6, 1], front: [16, 34, 1], back: [180, 30, 1], grip: [70, 24, 0.5, "belly"], spine: [90, 6, 0.55, "belly"], elbow: [120, 20, 0.42, "head"] }, acts: ["Long breath out calms you", "One round = 19 seconds"],
+        build: function (scene, M) { scene.add(floorMat(M, 0.94, 2.06, 0.12)); mesh(scene, gPad(0.42, 0.052, 0.30, 0.022), M.pillow, [0, 0.040, -0.72]); return function () {}; }
+      });
+    };
+    MOVES.sigh_breath = function () {
+      var A = { belly: 0.8, chest: 1.15 };
+      function at(u) { return standing({ lumbar: [mixn(1, -1, u), 0, 0], thorax: [mixn(5, -5, u), 0, 0], neck: [mixn(3, 0, u), 0, 0], head: [mixn(2, -2, u), 0, 0], sh: [mixn(0.022, -0.012, u), mixn(-0.008, 0.016, u)] }); }
+      return breath(at, {
+        air: A, beats: [["move", 2, 0, 0.72, "In", "nose"], ["move", 1, 0.72, 1, "Sip in", "nose"], ["return", 6, 1, 0, "Out", "mouth"], ["rest", 1, 0, 0, "Rest"]], say: ["Breathe in deeply through your nose", "One more short sip on top, until the lungs are full", "Long, slow sigh out through your mouth, shoulders drop", "Pause a moment, then the next one"],
+        frame: { c: [0, 1.02, 0.02], r: 1.06 }, acts: ["Two breaths in, one long breath out", "The breath out is twice as long"], build: function () { return function () {}; }
+      });
+    };
+    MOVES.pursed_breath = function () {
+      var A = { belly: 1.0, chest: 0.6 };
+      function at(u) {
+        var p = sit({ root: { p: [0, HIP - 0.014, 0.0], r: [24, 0, 0] }, lumbar: [mixn(9, 6, u), 0, 0], thorax: [mixn(8, 4, u), 0, 0], neck: [-8, 0, 0], head: [-14, 0, 0], sh: [0.012, 0.006], legs: { a: [0.17, 0.08, 0.42], yaw: 12, pole: [0.2, 0.5, 1] } }), K = solve(p);
+        p.arms = undefined; ["L", "R"].forEach(function (n) { var s = n === "L" ? 1 : -1; p["arm" + n] = onThigh(K, n, 0.86, { out: 0.012, r: 0.064, turn: [s * -0.25, 0, 0], arm: { curl: 0.24, pole: [s, -0.7, -0.2] } }); });
+        return p;
+      }
+      return breath(at, {
+        air: A, beats: [["move", 2, 0, 1, "In", "nose"], ["return", 4, 1, 0, "Out", "pursed lips"]], say: ["Breathe in through your nose for 2, mouth closed", "Breathe out for 4 through pursed lips, as if cooling hot soup"],
+        frame: { c: [0, 0.70, 0.12], r: 0.94 }, views: { tq: [62, 6, 1], elbow: [70, 2, 0.45, "head"] }, acts: ["Out takes twice as long as in", "Leaning forward frees the belly"], heat: { p: ["abs"], s: ["chest"], h: [] }, build: plainBench
+      });
+    };
+  })();
   /* ───────── renderer shared by every stage: one WebGL context, copied into each stage's canvas ───────── */
   var STAT = { src: "", n: 0, sum: 0, slow: 0, gl: "" };
   var GLR = null, STAGES = [], raf = 0, last = 0, PAUSED = false, io = null, QUAL = { dpr: Math.min(window.devicePixelRatio || 1, 2), shadows: true, slow: 0, ss: 1.5, cap: 640 };
@@ -4293,18 +4695,23 @@
     ".g3-views .g3-mot{margin-left:auto}.g3-views .g3-mot+.g3-heat{margin-left:0}.g3-views .g3-mot.on{background:color-mix(in srgb,var(--accent,#0071e3) 20%,transparent);color:var(--ink,#111)}";
   (function () { if (document.getElementById("g3-roles-css")) return; var st = document.createElement("style"); st.id = "g3-roles-css"; st.textContent = ROLECSS; document.head.appendChild(st); })();
 
-  function rolesHTML(R, acts) {
-    var row = function (c, t, a) { return a.length ? '<div class="r"><i style="background:' + c + '"></i><b>' + t + "</b><span>" + a.map(function (k) { return MNAME[k]; }).join(" · ") + "</span></div>" : ""; };
-    return row(COL.mv, "Moving", R.p) + row(COL.as, "Helping", R.s) + row(COL.hd, "Holding still", R.h) +
+  /* A stretch or a breathing exercise can bring its own words (def.words), its own phases instead of move / hold / return (def.beats:
+     [kind, seconds, u from, u to, label]), its own points to follow (def.trail) and air in the lungs (def.air). Everything else uses these. */
+  var WORDS = { p: "Moving", s: "Helping", h: "Holding still", mv: " · moves", as: " · helps", hd: " · holds", move: "Move", hold: "Hold", ret: "Return", stay: "HOLD · SQUEEZE", names: {}, views: {},
+    key: '<u style="color:' + COL.up + '">Green arrow</u> Move phase · <u style="color:' + COL.dn + '">amber arrow</u> Return phase · <u style="color:' + COL.hd + '">blue HOLD</u> pause at the end · dashed line = path' };
+  function rolesHTML(R, acts, W) {
+    var row = function (c, t, a) { return a.length ? '<div class="r"><i style="background:' + c + '"></i><b>' + t + "</b><span>" + a.map(function (k) { return W.names[k] || MNAME[k]; }).join(" · ") + "</span></div>" : ""; };
+    return row(COL.mv, W.p, R.p) + row(COL.as, W.s, R.s) + row(COL.hd, W.h, R.h) +
       (acts.length ? '<div class="a">' + acts.map(function (t) { return "<em>" + t + "</em>"; }).join("") + "</div>" : "") +
-      '<div class="k"><u style="color:' + COL.up + '">Green arrow</u> Move phase · <u style="color:' + COL.dn + '">amber arrow</u> Return phase · <u style="color:' + COL.hd + '">blue HOLD</u> pause at the end · dashed line = path</div>';
+      '<div class="k">' + W.key + "</div>";
   }
   function Stage(el, id, o) {
     var self = this, def = MOVES[id]();
     this.el = el; this.id = id; this.o = o = o || {}; this.def = def;
-    this.tempo = o.tempo || def.tempo; this.fps = 30; this.len = 30;
+    this.tempo = o.tempo || def.tempo; this.fps = 30; this.len = def.len || 30; this.nf = Math.round(this.len * this.fps); var W = this.words = extend(WORDS, def.words || {});
     var t3 = this.tempo[0] + this.tempo[1] + this.tempo[2];
     this.reps = Math.max(1, Math.floor(this.len / t3 + 1e-6)); this.rep = this.len / this.reps; this.p0 = this.rep - t3;
+    this.beats = def.beats; if (this.beats) { this.rep = this.beats.reduce(function (a, b) { return a + b[1]; }, 0); this.reps = Math.round(this.len / this.rep); this.p0 = 0; }
     this.t = o.time || 0; this.playing = !o.paused; this.speed = 1; this.visible = !!o.force; this.dirty = true; this.manual = false; this.view = o.view || "tour";
     this.heatOn = o.heat !== false; this.motionOn = o.motion !== false; this.role = roleOf(id, def); this.acts = def.acts || jointActs(def);
     if (!this.acts.length) { var pt = this.paths().sel[0]; if (pt) { var a0 = pt.pts[0], a1 = pt.pts[pt.pts.length - 1], dv = [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]]; this.acts.push((/grip/.test(pt.n) ? "Hands" : /foot/.test(pt.n) ? "Feet" : /hips/.test(pt.n) ? "Hips" : /knee/.test(pt.n) ? "Knees" : "Chest") + " travel " + Math.max(1, Math.round(pt.len * 100)) + " cm · " + (dirWord(dv, pt.sx) || "short range")); } }
@@ -4317,18 +4724,18 @@
     var n = ++uid, mini = !!o.mini;
     el.classList.add("g3"); if (mini) el.classList.add("g3-mini");
     el.innerHTML = '<div class="g3-stage"><canvas class="g3-c" role="img" aria-label="' + (o.label || "3D demo") + '. Drag to rotate."></canvas>' +
-      '<div class="g3-cue" aria-hidden="true"><i></i><span></span></div>' +
-      '<div class="g3-info" aria-hidden="true"><b>3D</b><span class="g3-frame">1 / 900</span></div>' +
+      '<div class="g3-cue' + (this.nf > 999 ? " s" : "") + '" aria-hidden="true"><i></i><span></span></div>' +
+      '<div class="g3-info" aria-hidden="true"><b>3D</b><span class="g3-frame">1 / ' + this.nf + "</span></div>" +
       '<div class="g3-pos" aria-hidden="true"></div>' +
       (mini ? "" : '<button class="g3-exp" type="button" aria-label="Expand the 3D view">' + IC.exp + "</button>") + "</div>" +
       (mini ? "" : '<div class="g3-ctl"><button class="g3-b g3-play" type="button"></button><button class="g3-b g3-prev" type="button" aria-label="Previous frame">' + IC.prev + '</button>' +
-        '<input class="g3-scrub" id="g3s' + n + '" type="range" min="0" max="899" step="1" value="0" aria-label="Frame, 1 to 900">' +
+        '<input class="g3-scrub" id="g3s' + n + '" type="range" min="0" max="' + (this.nf - 1) + '" step="1" value="0" aria-label="Frame, 1 to ' + this.nf + '">' +
         '<button class="g3-b g3-next" type="button" aria-label="Next frame">' + IC.next + '</button><button class="g3-b g3-speed" type="button" aria-label="Playback speed">1×</button></div>' +
-        '<div class="g3-views" role="group" aria-label="Camera view">' + VIEWS.map(function (v) { return '<button type="button" data-v="' + v[0] + '">' + v[1] + "</button>"; }).join("") +
+        '<div class="g3-views" role="group" aria-label="Camera view">' + VIEWS.map(function (v) { return W.views[v[0]] === "" ? "" : '<button type="button" data-v="' + v[0] + '">' + (W.views[v[0]] || v[1]) + "</button>"; }).join("") +
         '<button type="button" class="g3-mot" aria-pressed="true">Arrows</button><button type="button" class="g3-heat" aria-pressed="true">Muscles</button></div>' +
-        '<div class="g3-roles">' + rolesHTML(this.role, this.acts) + "</div>" +
-        '<div class="tl" aria-hidden="true"><div class="tl-bar">' + (this.p0 > 0.01 ? '<i class="p" style="flex:' + this.p0 + '"></i>' : "") +
-        '<i class="m" style="flex:' + this.tempo[0] + '"><em>Move ' + this.tempo[0] + ' s</em></i><i class="h" style="flex:' + this.tempo[1] + '"><em>Hold ' + this.tempo[1] + ' s</em></i><i class="m" style="flex:' + this.tempo[2] + '"><em>Return ' + this.tempo[2] + ' s</em></i><b class="ph"></b></div></div>');
+        '<div class="g3-roles">' + rolesHTML(this.role, this.acts, W) + "</div>" +
+        '<div class="tl" aria-hidden="true"><div class="tl-bar">' + (this.beats ? this.beats.map(function (b) { return '<i class="' + (b[0] === "hold" || b[0] === "rest" ? "h" : "m") + '" style="flex:' + b[1] + '"><em class="w">' + b[4] + " <s>" + b[1] + " s</s></em></i>"; }).join("") + '<b class="ph"></b></div></div>' : (this.p0 > 0.01 ? '<i class="p" style="flex:' + this.p0 + '"></i>' : "") +
+        '<i class="m" style="flex:' + this.tempo[0] + '"><em>' + W.move + " " + this.tempo[0] + ' s</em></i><i class="h" style="flex:' + this.tempo[1] + '"><em>' + W.hold + " " + this.tempo[1] + ' s</em></i><i class="m" style="flex:' + this.tempo[2] + '"><em>' + W.ret + " " + this.tempo[2] + ' s</em></i><b class="ph"></b></div></div>'));
     function q(s) { return el.querySelector(s); }
     this.stage = q(".g3-stage"); this.canvas = q(".g3-c"); this.ctx = this.canvas.getContext("2d");
     this.$cue = q(".g3-cue"); this.$frame = q(".g3-frame"); this.$pos = q(".g3-pos"); this.$scrub = q(".g3-scrub"); this.$play = q(".g3-play"); this.$ph = q(".ph");
@@ -4346,7 +4753,7 @@
     fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
     var disc = new T.Mesh(geo("disc", function () { return new T.CircleGeometry(1.9, 64); }), new T.MeshBasicMaterial({ map: discTex(), transparent: true, depthWrite: false, opacity: o.dark ? 0.1 : 0.55 }));
     disc.rotation.x = -Math.PI / 2; disc.position.y = -0.002; disc.position.x = def.frame.c[0]; disc.position.z = def.frame.c[2]; sc.add(disc);
-    this.fig = new Figure(); sc.add(this.fig.root);
+    this.fig = new Figure(); sc.add(this.fig.root); if (def.side) this.fig.U.uSide.value = def.side;
     this.equip = def.build(sc, M) || function () {};
     this.cam3 = new T.PerspectiveCamera(30, 1, 0.05, 40);
     this.accent = o.accent || "#ff9500";
@@ -4370,7 +4777,10 @@
     });
   }
   var SP = Stage.prototype;
+  /* the beat being played at time t: [its row, seconds into it] */
+  SP.beatAt = function (t) { var x = t % this.rep, i = 0; while (i < this.beats.length - 1 && x >= this.beats[i][1]) x -= this.beats[i++][1]; return [i, x]; };
   SP.phase = function (t) {
+    if (this.beats) { var q = this.beatAt(t), r = this.beats[q[0]], k = q[1] / r[1]; return mixn(r[2], r[3], r[0] === "roll" ? k : ease(k)); }
     var x = t % this.rep, a = this.tempo[0], b = this.tempo[1], c = this.tempo[2];
     if (x < this.p0) return 0;
     x -= this.p0; if (x < a) return ease(x / a);
@@ -4378,6 +4788,7 @@
     x -= b; return 1 - ease(x / c);
   };
   SP.segOf = function (t) {
+    if (this.beats) return this.beats[this.beatAt(t)[0]][0];
     var x = t % this.rep, a = this.tempo[0], b = this.tempo[1];
     if (x < this.p0) return "rest"; x -= this.p0; if (x < a) return "move"; x -= a; if (x < b) return "hold"; return "return";
   };
@@ -4387,7 +4798,7 @@
     var N = 40, i, js = {}, out = { sel: [], g: 0 }, self = this;
     for (i = 0; i <= N; i++) { var J = solve(poseAt(this.def, i / N)).J; for (var k in J) { if (!js[k]) js[k] = []; js[k].push(J[k].slice(0, 3)); } }
     function len(a) { var L = 0; for (var q = 1; q < a.length; q++) L += Math.hypot(a[q][0] - a[q - 1][0], a[q][1] - a[q - 1][1], a[q][2] - a[q - 1][2]); return L; }
-    [0.12, 0.03].forEach(function (th) { if (out.sel.length) return; TRAIL.forEach(function (grp) {
+    [0.12, 0.03].forEach(function (th) { if (out.sel.length) return; (self.def.trail || TRAIL).forEach(function (grp) {
       if (out.g >= 2) return;
       var add = grp.filter(function (n) { return js[n] && len(js[n]) > th; });
       if (!add.length) return;
@@ -4418,10 +4829,10 @@
       if (fi > 0.2) { x.strokeStyle = col; x.lineWidth = 3.4 * d; x.globalAlpha = 0.95; line(0, ip); x.lineTo(sp[ip][0] + (sp[Math.min(N, ip + 1)][0] - sp[ip][0]) * fr, sp[ip][1] + (sp[Math.min(N, ip + 1)][1] - sp[ip][1]) * fr); x.stroke(); x.globalAlpha = 1; }
       var q0 = Math.min(N, ip + 1), cx = sp[ip][0] + (sp[q0][0] - sp[ip][0]) * fr, cy = sp[ip][1] + (sp[q0][1] - sp[ip][1]) * fr;
       var c3 = [pts[ip][0] + (pts[q0][0] - pts[ip][0]) * fr, pts[ip][1] + (pts[q0][1] - pts[ip][1]) * fr, pts[ip][2] + (pts[q0][2] - pts[ip][2]) * fr];
-      if (seg === "move" || seg === "return") {
-        var ia = Math.max(0, Math.round(fi) - 2), ib = Math.min(N, Math.round(fi) + 2), sgn = seg === "move" ? 1 : -1, v3 = [(pts[ib][0] - pts[ia][0]) * sgn, (pts[ib][1] - pts[ia][1]) * sgn, (pts[ib][2] - pts[ia][2]) * sgn], l3 = Math.hypot(v3[0], v3[1], v3[2]) || 1;
+      if (seg === "move" || seg === "return" || seg === "roll") {
+        var ia = Math.max(0, Math.round(fi) - 2), ib = Math.min(N, Math.round(fi) + 2), sgn = seg === "return" ? -1 : 1, v3 = [(pts[ib][0] - pts[ia][0]) * sgn, (pts[ib][1] - pts[ia][1]) * sgn, (pts[ib][2] - pts[ia][2]) * sgn], l3 = Math.hypot(v3[0], v3[1], v3[2]) || 1;
         v3 = [v3[0] / l3, v3[1] / l3, v3[2] / l3];
-        var tip = self.proj([c3[0] + v3[0] * 0.14, c3[1] + v3[1] * 0.14, c3[2] + v3[2] * 0.14], v), dx = tip[0] - cx, dy = tip[1] - cy, dl = Math.hypot(dx, dy), word = dirWord(v3, tr.sx);
+        var tip = self.proj([c3[0] + v3[0] * 0.14, c3[1] + v3[1] * 0.14, c3[2] + v3[2] * 0.14], v), dx = tip[0] - cx, dy = tip[1] - cy, dl = Math.hypot(dx, dy), go = self.words.go, word = go ? go[seg === "return" ? 1 : 0] : dirWord(v3, tr.sx);
         if (dl > 7 * d) {
           var L = clamp(dl * 2.2, 30 * d, 54 * d), ux = dx / dl, uy = dy / dl, ex = cx + ux * L, ey = cy + uy * L;
           x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 7 * d; x.beginPath(); x.moveTo(cx, cy); x.lineTo(ex, ey); x.stroke();
@@ -4436,16 +4847,34 @@
           x.fillStyle = "#fff"; x.strokeStyle = col; x.lineWidth = 3 * d; x.beginPath(); x.arc(cx, cy, 10 * d, 0, 6.2832); x.fill(); x.stroke();
           x.fillStyle = col; x.strokeStyle = col; x.lineWidth = 2.4 * d;
           if (toward) { x.beginPath(); x.arc(cx, cy, 3.6 * d, 0, 6.2832); x.fill(); } else { x.beginPath(); x.moveTo(cx - 4 * d, cy - 4 * d); x.lineTo(cx + 4 * d, cy + 4 * d); x.moveTo(cx + 4 * d, cy - 4 * d); x.lineTo(cx - 4 * d, cy + 4 * d); x.stroke(); }
-          self.tag(x, d, (word || "").toUpperCase() + (toward ? " · TOWARD YOU" : " · AWAY"), cx, cy + 22 * d, col);
+          self.tag(x, d, (word || "").toUpperCase() + (go ? "" : toward ? " · TOWARD YOU" : " · AWAY"), cx, cy + 22 * d, col);
         }
       } else if (seg === "hold") {
         var pl = 0.5 + 0.5 * Math.sin(performance.now() / 300);
         x.strokeStyle = COL.hd; x.globalAlpha = 0.9 - 0.4 * pl; x.lineWidth = 3 * d; x.beginPath(); x.arc(cx, cy, (10 + 6 * pl) * d, 0, 6.2832); x.stroke(); x.globalAlpha = 1;
         x.fillStyle = "#fff"; x.strokeStyle = COL.hd; x.lineWidth = 2.4 * d; x.beginPath(); x.arc(cx, cy, 5 * d, 0, 6.2832); x.fill(); x.stroke();
-        self.tag(x, d, "HOLD · SQUEEZE", cx, cy + 25 * d, COL.hd);
+        self.tag(x, d, self.words.stay, cx, cy + 25 * d, COL.hd);
       }
       x.restore();
     });
+  };
+  /* breathing: an arrow into the nose, out of the nose or mouth, and the seconds left */
+  SP.drawAir = function (x, d) {
+    this._tg = [];
+    var q = this.beatAt(this.t), b = this.beats[q[0]], H = this.K.head, v = new T.Vector3(), self = this, left = Math.max(1, Math.ceil(b[1] - q[1] - 0.02)), out = b[0] === "return", still = b[0] === "hold" || b[0] === "rest";
+    function at(p) { return self.proj(add(H.p, qrot(H.q, p)), v); }
+    var y = out && b[5] !== "nose" ? 0.045 : 0.078, a = at([0, y, 0.15]), z = at([0, y - 0.05, 0.30]), col = still ? COL.hd : out ? COL.dn : COL.up;
+    if (!still) {
+      var k = 0.5 + 0.5 * Math.sin(performance.now() / 260), f = out ? a : z, t = out ? z : a, dx = t[0] - f[0], dy = t[1] - f[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, hx = 9 * d, hw = 6.5 * d;
+      if (L > 14 * d) {
+        x.save(); x.lineCap = "round"; x.lineJoin = "round"; x.globalAlpha = 0.72 + 0.28 * k;
+        x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 7 * d; x.beginPath(); x.moveTo(f[0], f[1]); x.lineTo(t[0] - ux * hx, t[1] - uy * hx); x.stroke();
+        x.strokeStyle = col; x.lineWidth = 4 * d; x.beginPath(); x.moveTo(f[0], f[1]); x.lineTo(t[0] - ux * hx, t[1] - uy * hx); x.stroke();
+        x.beginPath(); x.moveTo(t[0], t[1]); x.lineTo(t[0] - ux * hx - uy * hw, t[1] - uy * hx + ux * hw); x.lineTo(t[0] - ux * hx + uy * hw, t[1] - uy * hx - ux * hw); x.closePath();
+        x.fillStyle = col; x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 1.4 * d; x.stroke(); x.fill(); x.restore();
+      }
+    }
+    this.tag(x, d, (still ? b[4] : b[4] + " · " + b[5]).toUpperCase() + " " + left, still ? a[0] : z[0], (still ? a[1] : z[1]) + 18 * d, col);
   };
   SP.tag = function (x, d, text, cx, cy, col) {
     if (!text) return;
@@ -4460,11 +4889,12 @@
     function mid(a, b, t) { t = t == null ? 0.5 : t; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
     function near(a, b) { return Math.hypot(a[0] - cp.x, a[1] - cp.y, a[2] - cp.z) <= Math.hypot(b[0] - cp.x, b[1] - cp.y, b[2] - cp.z) ? "L" : "R"; }
     var sd = near(J.shoulderL, J.shoulderR), hp = near(J.hipL, J.hipR);
+    if (this.def.side) sd = hp = this.def.side > 0 ? "L" : "R";
     var AN = {
       chest: function () { return J.chest; }, delts: function () { return J["shoulder" + sd]; }, biceps: function () { return mid(J["shoulder" + sd], J["elbow" + sd], 0.5); },
       triceps: function () { return mid(J["shoulder" + sd], J["elbow" + sd], 0.5); }, forearms: function () { return mid(J["elbow" + sd], J["wrist" + sd], 0.5); },
-      abs: function () { return J.belly; }, lats: function () { return mid(J.back, J["shoulder" + sd], 0.45); }, traps: function () { return mid(J.back, J.head, 0.35); },
-      back: function () { return J.back; }, lowback: function () { return J.lowback; }, glutes: function () { return J.hips; },
+      abs: function () { return J.belly; }, lats: function () { return mid(J.back, J["shoulder" + sd], 0.45); }, traps: function () { var m = mid(J.back, J.head, 0.35); return self.def.side ? mid(m, J["shoulder" + sd], 0.45) : m; },
+      back: function () { return J.back; }, lowback: function () { return J.lowback; }, glutes: function () { return self.def.side ? J["hip" + hp] : J.hips; },
       quads: function () { return mid(J["hip" + hp], J["knee" + hp], 0.5); }, hams: function () { return mid(J["hip" + hp], J["knee" + hp], 0.5); }, calves: function () { return mid(J["knee" + hp], J["ankle" + hp], 0.5); }
     };
     function push(k, r) { if (AN[k] && AN[k]()) list.push({ k: k, r: r }); }
@@ -4473,14 +4903,14 @@
     if (this.pw / d < 420 && list.length > 4) { var hdN = list.filter(function (i) { return i.r === "hd"; }); list = list.filter(function (i) { return i.r !== "hd"; }).concat(hdN).slice(0, 4); }
     list.forEach(function (it) {
       var a = AN[it.k](), dx = cp.x - a[0], dy = cp.y - a[1], dz = cp.z - a[2], dl = Math.hypot(dx, dy, dz) || 1, o = [a[0] + dx / dl * 0.075, a[1] + dy / dl * 0.075, a[2] + dz / dl * 0.075];
-      var s = self.proj(o, v); it.x = s[0]; it.y = s[1]; it.z = s[2]; it.t = MNAME[it.k] + (it.r === "hd" ? " · holds" : it.r === "as" ? " · helps" : " · moves");
+      var s = self.proj(o, v); it.x = s[0]; it.y = s[1]; it.z = s[2]; it.t = (self.words.names[it.k] || MNAME[it.k]) + self.words[it.r];
     });
     list = list.filter(function (it) { return it.z > -1 && it.z < 1 && it.x > 6 * d && it.x < this.pw - 6 * d && it.y > 6 * d && it.y < this.ph - 6 * d; }, this);
     if (!list.length) return;
     x.save(); x.font = "700 " + 10.5 * d + "px -apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif"; x.textBaseline = "middle";
     var cx0 = list.reduce(function (s, i) { return s + i.x; }, 0) / list.length, h = 18 * d, gap = 3 * d;
     [0, 1].forEach(function (side) {
-      var col = list.filter(function (i) { return (i.x < cx0 || (i.x === cx0 && side === 0)) === (side === 0); }).sort(function (a, b) { return a.y - b.y; }), y = -1e9;
+      var col = list.filter(function (i) { return (i.x <= cx0) === (side === 0); }).sort(function (a, b) { return a.y - b.y; }), y = -1e9;
       col.forEach(function (it) {
         it.ly = Math.max(it.y, y + h + gap, 6 * d + h / 2); y = it.ly;
       });
@@ -4515,6 +4945,7 @@
   };
   SP.cueOf = function (t) {
     var cues = this.def.cues, i;
+    if (this.def.lines) return this.beatAt(t)[0] % cues.length;        // breathing and massage: one line per beat
     if (this.view !== "tour") for (i = 0; i < cues.length; i++) if (cues[i].v === this.view) return i;
     return Math.floor(t / this.rep + 1e-6) % cues.length;
   };
@@ -4531,8 +4962,8 @@
     var u = this.phase(this.t), K = solve(poseAt(this.def, u));
     this.K = K; this.u = u; this.fig.apply(K); this.equip(K, u);
     var sg = this.segOf(this.t); this.seg = sg;
-    var act = sg === "move" ? 0.55 + 0.45 * u : sg === "hold" ? 1 : sg === "return" ? 0.45 + 0.4 * u : 0.3;
-    this.fig.live(this.t, act); if (this.heatOn) this.fig.pulse(act, 1);
+    var act = sg === "move" ? 0.55 + 0.45 * u : sg === "hold" ? 1 : sg === "return" ? 0.45 + 0.4 * u : sg === "roll" ? 0.75 : 0.3;
+    this.fig.live(this.t, act); if (this.def.air) this.fig.air(u, this.def.air); if (this.heatOn) this.fig.pulse(act, 1);
     /* camera */
     if (this.at && !this.manual) { var p = K.J[this.at]; if (p) { g.tx = p[0]; g.ty = p[1]; g.tz = p[2]; } }
     var k = this.snap ? 1 : 1 - Math.exp(-dt * 4.2), da = ((g.az - c.az + 540) % 360) - 180;
@@ -4548,11 +4979,11 @@
   };
   SP.busy = function () { return (this.playing && !PAUSED && !this.hold) || this.camBusy || this.dirty; };
   SP.overlay = function () {
-    var f = Math.min(899, Math.floor(this.t * this.fps)), cue = this.def.cues[this.cueIx] || {}, x = this.ctx, self = this;
-    if (this.$frame) this.$frame.textContent = (f + 1) + " / 900";
+    var f = Math.min(this.nf - 1, Math.floor(this.t * this.fps)), cue = this.def.cues[this.cueIx] || {}, x = this.ctx, self = this;
+    if (this.$frame) this.$frame.textContent = (f + 1) + " / " + this.nf;
     if (this.$scrub && !this.hold) this.$scrub.value = f;
     if (this.$ph) this.$ph.style.left = ((this.t % this.rep) / this.rep * 100).toFixed(2) + "%";
-    var pos = this.u > 0.5 ? "END" : "START";
+    var pos = this.beats ? this.beats[this.beatAt(this.t)[0]][4].toUpperCase() : this.u > 0.5 ? "END" : "START";
     if (this.$pos.textContent !== pos) this.$pos.textContent = pos;
     if (this.cueDirty) {
       this.cueDirty = false;
@@ -4562,7 +4993,7 @@
     if (!this.o.mini && this.K) {
       var dd = QUAL.dpr;
       if (this.heatOn && this.cw >= 280) this.drawLabels(x, dd);
-      if (this.motionOn) this.drawMotion(x, dd);
+      if (this.motionOn) { if (this.def.air) this.drawAir(x, dd); else this.drawMotion(x, dd); }
     }
     /* pins on the body parts the cue is about */
     if (cue.pins && this.K && !this.o.nopins) {
@@ -4586,7 +5017,7 @@
     var mb = this.el.querySelector(".g3-mot"); mb.classList.toggle("on", this.motionOn); mb.setAttribute("aria-pressed", String(this.motionOn));
     this.el.querySelector(".g3-speed").textContent = this.speed === 1 ? "1×" : this.speed === 0.5 ? "½×" : "¼×";
   };
-  SP.seek = function (f) { this.t = clamp(f, 0, 899) / this.fps + 1e-4; this.dirty = true; kick(); };
+  SP.seek = function (f) { this.t = clamp(f, 0, this.nf - 1) / this.fps + 1e-4; this.dirty = true; kick(); };
   SP.bind = function () {
     var self = this, el = this.el, cv = this.canvas, pts = {}, np = 0, pinch = 0;
     cv.style.touchAction = "pan-y";
@@ -4621,7 +5052,7 @@
     cv.addEventListener("dblclick", function () { self.setView("tour"); });
     this.$play.addEventListener("click", function () { self.playing = !(self.playing && !PAUSED); if (PAUSED && self.playing) setPaused(false); self.ui(); kick(); });
     el.querySelector(".g3-prev").addEventListener("click", function () { self.playing = false; self.seek(Math.floor(self.t * self.fps) - 1); self.ui(); });
-    el.querySelector(".g3-next").addEventListener("click", function () { self.playing = false; self.seek((Math.floor(self.t * self.fps) + 1) % 900); self.ui(); });
+    el.querySelector(".g3-next").addEventListener("click", function () { self.playing = false; self.seek((Math.floor(self.t * self.fps) + 1) % self.nf); self.ui(); });
     el.querySelector(".g3-speed").addEventListener("click", function () { self.speed = self.speed === 1 ? 0.5 : self.speed === 0.5 ? 0.25 : 1; self.ui(); });
     this.$scrub.addEventListener("input", function () { self.hold = true; self.seek(+self.$scrub.value); });
     function rel2() { self.hold = false; kick(); }
