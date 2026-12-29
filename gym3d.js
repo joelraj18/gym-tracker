@@ -3915,6 +3915,137 @@
       };
       return m;
     };
+    /* turns a flat part so that its thickness points along n */
+    function facing(o, n) { var q = qbasis([1, 0, 0], n, cross([1, 0, 0], n)); o.quaternion.set(q[0], q[1], q[2], q[3]); return o; }
+    /* a flat bench that runs front to back. top: the height of its surface (a pad comes out 1.8 r thicker than its nominal size) */
+    function flatBench(scene, M, x, z, top) {
+      mesh(scene, gPad(0.28, 0.07, 1.0, 0.025), M.pad, [x, top - 0.0575, z]); mesh(scene, gBox(0.07, 0.04, 0.8), M.frame, [x, top - 0.13, z]);
+      [z + 0.36, z - 0.36].forEach(function (k) { mesh(scene, gBox(0.44, 0.04, 0.07), M.frame, [x, 0.02, k]); mesh(scene, gBox(0.07, top - 0.13, 0.07), M.frame, [x, (top - 0.13) / 2, k]); });
+    }
+    /* dumbbell row with one hand and one knee on a flat bench: the shin lies along the pad, the dumbbell passes outside the standing leg */
+    MOVES.bench_db_row = function () {
+      var m = MOVES.db_row(), top = 0.42, P = extend(m.k0, { root: { p: [0.02, 0.895, -0.20], r: [79, 0, 0] }, neck: [-24, 0, 0], head: [-12, 0, 0],
+        legL: { a: [0.19, top + 0.040, -0.585], fdir: [0, -0.8, -1], up: [0, -1, 0.8], pole: [0, -1, 0.5] },
+        legR: { a: [-0.21, 0.08, -0.25], fdir: [-0.15, 0, 1], up: [0, 1, 0], pole: [-0.1, 0.1, 1] } }), S = solve(P).J.shoulderL;
+      P.armL = { g: [S[0] + 0.01, top + 0.008, S[2] + 0.12], fwd: [0, 0, 1], pn: [0, -1, 0], flat: true, curl: 0.05, spread: 0.5, pole: [0.6, -0.1, -1] };
+      m.k0 = extend(P, { armR: fkArm(P, [0.03, -1, 0.05], 4, 90) }); m.k1 = extend(P, { armR: fkArm(P, [0.26, 0.30, -1], 92, 90, [0, -1, 0]) });
+      m.views = extend(m.views, { side: [-90, 4, 1], feet: [-50, 14, 0.8, "feet"] });
+      m.heat = { p: ["lats"], s: ["back", "biceps", "traps"], h: ["lowback", "abs", "glutes", "forearms"] };
+      m.build = function (scene, M) { var d = dumbbell(M); scene.add(d); flatBench(scene, M, 0.21, 0, top); return function (K) { putOn(d, K.gripR); }; };
+      return m;
+    };
+    /* 45° back extension: the hips turn over the top edge of the pad and the spine stays straight. Arms crossed on the chest */
+    MOVES.hinge_back_extension = function () {
+      var m = MOVES["db_rdl~1"](), s = Math.SQRT1_2, H = [0, 0.95, 0], d = [0, -s, -s], f = [0, -s, s], A = add(H, mul(d, 0.864));          // d: down the legs, f: to the front of the body
+      function pose(u) {
+        var p = extend(m.k1, { root: { p: H, r: [mixn(113, 45, u), 0, 0] }, neck: [mixn(-10, 0, u), 0, 0], head: [mixn(-6, 0, u), 0, 0], sh: [0.03, 0], legs: { a: add(A, [0.10, 0, 0]), fdir: f, up: mul(d, -1), pole: f } });
+        var T0 = solve(p).thorax;
+        function arm(g, fwd, pn, pole) { return { g: add(T0.p, qrot(T0.q, g)), fwd: qrot(T0.q, fwd), pn: qrot(T0.q, pn), flat: true, curl: 0.24, spread: 0, pole: qrot(T0.q, pole) }; }
+        p.armL = arm([-0.114, 0.133, 0.103], [-1.14, 0.29, 0.05], [0.08, 0.27, -0.86], [0.65, -0.78, 0.32]);            // the left forearm lies on the chest, the right one crosses above it
+        p.armR = arm([0.100, 0.153, 0.144], [1.2, 0.59, -0.1], [-0.58, -0.28, -0.95], [-0.46, -0.98, 1.15]);
+        return p;
+      }
+      m.at = pose; m.k0 = pose(0); m.k1 = pose(1);
+      m.views = extend(m.views, { feet: [50, 16, 0.5, "feet"] });
+      m.heat = { p: ["glutes", "hams"], s: [], h: ["lowback", "abs", "back"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(), c = add(add(H, mul(d, 0.22)), mul(f, 0.171)), sole = add(A, mul(d, 0.081)), r = add(add(A, mul(d, -0.06)), mul(f, -0.085)); scene.add(g);
+        slabAt(g, M.pad, 0.38, 0.08, 0.28, c, f); facing(mesh(g, gBox(0.44, 0.03, 0.30), M.steel, add(add(sole, mul(d, 0.015)), mul(f, 0.06))), mul(d, -1));
+        mesh(g, gCyl(0.045, 0.045, 0.40, 20), M.pad, r, null, [0, 0, Math.PI / 2]); aim(stick(g, 0.014, M.steel), add(r, [0.24, 0, 0]), add(r, [-0.24, 0, 0]));
+        [0.24, -0.24].forEach(function (x) { aim(stick(g, 0.018, M.frame, 10), add(r, [x, 0, 0]), add(add(sole, mul(d, 0.02)), add([x, 0, 0], mul(f, -0.06)))); aim(stick(g, 0.018, M.frame, 10), add(add(sole, mul(d, 0.02)), add([x, 0, 0], mul(f, -0.075))), add(add(sole, mul(d, 0.02)), add([x, 0, 0], mul(f, 0.10)))); });
+        var a = add(c, mul(f, 0.075)); aim(stick(g, 0.032, M.frame, 14), a, add(add(sole, mul(d, 0.05)), mul(f, 0.13))); aim(stick(g, 0.032, M.frame, 14), a, [0, 0.04, 0.36]); aim(stick(g, 0.032, M.frame, 14), add(sole, mul(d, 0.05)), [0, 0.04, -0.86]);
+        mesh(g, gBox(0.07, 0.04, 1.25), M.frame, [0, 0.02, -0.25]); mesh(g, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, 0.36]); mesh(g, gBox(0.6, 0.04, 0.07), M.frame, [0, 0.02, -0.86]);
+        return function () {};
+      };
+      return m;
+    };
+    /* Nordic curl: the knees are the pivot and stay on the mat, knees, hips and head stay in one line, the hands catch the floor beside the chest */
+    MOVES.nordic_curl = function () {
+      var m = MOVES["leg_curl~2"](), kn = [0, 0.074, 0], legs = { a: [0.10, 0.176, -0.418], fdir: [0, -0.95, -0.25], up: [0, -0.25, 0.95], toe: 68, pole: [0, -1, 0.6] };
+      function pose(u) { var g = mixn(4, 73, u), t = g * DEG; return extend(m.k0, { root: { p: add(kn, [0, B.th * Math.cos(t), B.th * Math.sin(t)]), r: [g, 0, 0] }, neck: [-g * 0.2, 0, 0], head: [-g * 0.1, 0, 0], legs: legs }); }
+      var a = pose(0), b = pose(1), S0 = solve(a).J.shoulderL, S1 = solve(b).J.shoulderL;
+      a.arms = { g: [S0[0] + 0.02, S0[1] - 0.22, S0[2] + 0.28], fwd: [0, 0.5, 1], pn: [0, -0.7, 1], flat: true, curl: 0.1, spread: 0.3, pole: [0.8, -1, -0.5] };
+      b.arms = { g: [S1[0] + 0.07, 0.029, S1[2] + 0.13], fwd: [-0.1, 0, 1], pn: [0, -1, 0], flat: true, curl: 0.1, spread: 0.3, pole: [0.9, 0.5, -0.6] };
+      m.k0 = a; m.k1 = b; m.at = function (u) { return extend(pose(u), { arms: mixPose(a.arms, b.arms, u) }); };
+      m.heat = { p: ["hams"], s: ["glutes", "calves"], h: ["abs", "lowback"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(), y = 0.275, z = -0.372; scene.add(g); g.add(floorMat(M, 0.9, 2.1, 0.33));
+        mesh(g, gCyl(0.05, 0.05, 0.44, 20), M.pad, [0, y, z], null, [0, 0, Math.PI / 2]); aim(stick(g, 0.016, M.steel), [0.34, y, z], [-0.34, y, z]);
+        [0.34, -0.34].forEach(function (x) { mesh(g, gBox(0.06, y + 0.04, 0.06), M.frame, [x, (y + 0.04) / 2, z]); mesh(g, gBox(0.07, 0.04, 0.5), M.frame, [x, 0.03, z]); });
+        return function () {};
+      };
+      return m;
+    };
+    /* hack squat: back and hips lie on the sled's pad, the shoulders push against its two pads, and the sled runs along the rails */
+    MOVES.sled_hack_squat = function () {
+      var m = MOVES["leg_press~0"](), la = 20 * DEG, t = [0, Math.cos(la), -Math.sin(la)], n = [0, -t[2], t[1]], H = [0, 0.531, -0.116], e = 13 * DEG, f = [0, Math.sin(e), Math.cos(e)], A = [0.16, 0.20, 0.30];          // t: up the rails, n: to the front; H: the hips at the bottom; f: along the platform, which slopes by e
+      var P = extend(m.k0, { armL: null, armR: null, root: { p: H, r: [-20, 0, 0] }, neck: [7, 0, 0], head: [4, 0, 0], legs: { a: A, fdir: add(f, [0.18, 0, 0]), up: [0, f[2], -f[1]], pole: [0.2, 0.35, 1] } });
+      P.arms = fkArm(P, add(mul(t, -1), add(mul(n, -0.16), [0.16, 0, 0])), 26, 90, n);
+      m.k1 = P; m.k0 = extend(P, { root: extend(P.root, { p: add(H, mul(t, 0.35)) }) });
+      cue(m, "elbow", "Knees track over your toes, pointing the same way as your feet, never caving in", ["kneeL", "kneeR"]);
+      m.heat = { p: ["quads", "glutes"], s: ["hams", "calves"], h: ["abs", "lowback"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(), sled = new T.Group(), K0 = solve(P), G = K0.gripL, X = 0.37, b = -0.255; scene.add(g); scene.add(sled);
+        function at(x, a, c) { return add(add(H, [x, 0, 0]), add(mul(t, a), mul(n, c))); }                                       // a point of the sled: x to the side, a up the rails, c to the front, seen from the hips
+        slabAt(sled, M.pad, 0.38, 0.08, 0.84, at(0, 0.29, -0.193), n);
+        [0.05, 0.55].forEach(function (a) { aim(stick(sled, 0.022, M.frame), at(X, a, b), at(-X, a, b)); });
+        [1, -1].forEach(function (s) {
+          var o = facing(mesh(sled, gPad(0.11, 0.06, 0.20, 0.02), M.pad, at(s * 0.145, 0.605, -0.03)), t), x = mul(G.x, dot(G.x, n) > 0 ? 1 : -1), p = [s * G.p[0], G.p[1], G.p[2]]; o.rotateZ(-s * 0.2);
+          [0.05, 0.55].forEach(function (a) { aim(stick(sled, 0.045, M.frame, 16), at(s * X, a - 0.05, b), at(s * X, a + 0.05, b)); });
+          [[0.64, -0.05], [0.76, -0.14], [0.76, b], [0.55, b]].forEach(function (q, i, l) { if (i) aim(stick(sled, 0.018, M.frame), at(s * 0.145, l[i - 1][0], l[i - 1][1]), at(s * 0.145, q[0], q[1])); });                 // the bracket goes over the top of the back pad
+          x = [s * x[0], x[1], x[2]]; aim(stick(sled, 0.0165, M.rubber, 16), sub(p, mul(x, 0.075)), add(p, mul(x, 0.08))); aim(stick(sled, 0.014, M.steel), sub(p, mul(x, 0.27)), sub(p, mul(x, 0.06)));
+          aim(stick(sled, 0.02, M.steel), at(s * X, 0.30, b), at(s * (X + 0.15), 0.30, b)); aim(stick(sled, 0.17, M.plate, 28), at(s * (X + 0.07), 0.30, b), at(s * (X + 0.11), 0.30, b)); aim(stick(sled, 0.022, M.frame), at(s * X, 0.05, b), at(s * X, 0.55, b));
+          var lo = at(s * X, (0.03 - H[1] - b * n[1]) / t[1], b), hi = at(s * X, 1.12, b); aim(stick(g, 0.03, M.steel, 14), lo, hi); aim(stick(g, 0.03, M.frame, 12), hi, [s * X, 0.03, hi[2] - 0.12]); mesh(g, gBox(0.07, 0.04, 1.42), M.frame, [s * X, 0.02, -0.235]);
+        });
+        aim(stick(g, 0.03, M.frame, 12), at(X, 1.12, b), at(-X, 1.12, b)); mesh(g, gBox(0.81, 0.04, 0.07), M.frame, [0, 0.02, -0.93]); mesh(g, gBox(0.81, 0.04, 0.07), M.frame, [0, 0.02, 0.45]);
+        facing(mesh(g, gBox(0.66, 0.04, 0.46), M.steel, add([0, A[1], A[2]], add(mul(f, 0.05), mul([0, f[2], -f[1]], -0.101)))), [0, f[2], -f[1]]); mesh(g, gBox(0.5, 0.11, 0.06), M.frame, [0, 0.08, 0.45]); mesh(g, gBox(0.5, 0.04, 0.06), M.frame, [0, 0.04, 0.20]);
+        return function (K) { sled.position.set(0, K.J.hips[1] - H[1], K.J.hips[2] - H[2]); };
+      };
+      return m;
+    };
+    /* hip thrust machine: the roller rests in the crease of the hips, its levers turn at the front and pass outside the knees */
+    MOVES.machine_hip_thrust = function () {
+      var m = MOVES["hip_thrust~0"](), c = [0, 0.80, 0.95], R = 0.9405, k0, k1;                                                  // c: the pivot, R: the length of the levers
+      eachKey(m, function (k) { return extend(k, { legs: extend(k.legs, { a: [0.17, 0.08, 0.405] }) }); }); k0 = m.k0; k1 = m.k1;
+      m.at = function (u) {
+        var p = mixPose(k0, k1, u), y = mixn(0.505, 0.754, u);
+        p.arms = { g: [0.29, y, c[2] - Math.sqrt(R * R - (c[1] - y) * (c[1] - y))], fwd: [0, 0, 1], pn: [0, -1, 0], pole: [1, 0.1, 0.1], grip: GRIP };
+        return straightWrists(p, "arms");
+      };
+      m.k0 = m.at(0); m.k1 = m.at(1);
+      m.views = extend(m.views, { elbow: [65, 14, 0.75, "kneeL"], feet: [110, 16, 0.6, "feet"] });
+      m.heat = { p: ["glutes"], s: ["hams", "quads"], h: ["abs", "back"] };
+      m.build = function (scene, M) {
+        var g = new T.Group(), top = 0.428, X = 0.38; scene.add(g);
+        mesh(g, gPad(0.34, 0.1, 0.9, 0.03), M.pad, [0, top - 0.05, -0.8]); mesh(g, gPad(0.84, 0.012, 2.4, 0.005), M.mat, [0, 0.006, -0.1]);
+        [-0.45, -1.15].forEach(function (z) { mesh(g, gBox(0.5, 0.04, 0.07), M.frame, [0, 0.02, z]); [0.1, -0.1].forEach(function (x) { mesh(g, gBox(0.07, top - 0.08, 0.07), M.frame, [x, (top - 0.1) / 2 + 0.03, z]); }); });
+        mesh(g, gBox(0.3, 0.96, 0.16), M.stack, [-0.61, 0.48, c[2]]); mesh(g, gBox(2 * X + 0.07, 0.04, 0.07), M.frame, [0, 0.03, c[2]]); aim(stick(g, 0.02, M.steel), [X, c[1], c[2]], [-0.5, c[1], c[2]]);
+        var pad = mesh(g, gCyl(0.05, 0.05, 0.40, 20), M.pad, null, null, [0, 0, Math.PI / 2]), axle = stick(g, 0.013, M.steel), side = [1, -1].map(function (s) {
+          mesh(g, gBox(0.07, c[1], 0.07), M.frame, [s * X, c[1] / 2, c[2]]); mesh(g, gCyl(0.05, 0.05, 0.09, 20), M.steel, [s * X, c[1], c[2]], null, [0, 0, Math.PI / 2]);
+          return { s: s, hold: stick(g, 0.0165, M.rubber, 16), arm: stick(g, 0.024, M.frame, 14) };
+        });
+        return function (K) {
+          var o = [0, K.gripL.p[1], K.gripL.p[2]]; pad.position.set(o[0], o[1], o[2]); aim(axle, add(o, [X, 0, 0]), add(o, [-X, 0, 0]));
+          side.forEach(function (a) { aim(a.hold, add(o, [a.s * 0.225, 0, 0]), add(o, [a.s * 0.345, 0, 0])); aim(a.arm, [a.s * X, c[1], c[2]], add(o, [a.s * X, 0, 0])); });
+        };
+      };
+      return m;
+    };
+    /* Bulgarian split squat: laces of the back foot on the bench, the back knee sinks toward the floor */
+    MOVES.bulgarian_split_squat = function () {
+      var m = MOVES["leg_extension~1"](), top = 0.43, ra = [-0.10, top + 0.036, -0.50];                              // ra: the back ankle, just in front of the bench
+      function key(y, z, lean) {
+        return sideHang(extend(m.k0, { root: { p: [0, y, z], r: [lean, 0, 0] }, neck: [-lean * 0.4, 0, 0], head: [-lean * 0.2, 0, 0],
+          legL: { a: [0.10, 0.08, 0.34], fdir: [0.08, 0, 1], up: [0, 1, 0], pole: [0.08, 0.2, 1] }, legR: { a: ra, fdir: [0, -0.28, -1], up: [0, -1, 0.28], pole: [-0.05, -1, 0.6] } }), 0.14);
+      }
+      m.k0 = key(0.875, 0.04, 5); m.k1 = key(0.52, -0.02, 14);
+      cue(m, "feet", "Front foot flat, a long step in front of the bench, back foot laces down on the pad", ["footL", "footR"]);
+      cue(m, "side", "Drop straight down until the front thigh is about parallel, back knee nearly touches the floor", ["kneeL", "kneeR"]);
+      m.views = extend(m.views, { feet: [70, 12, 0.8, "feet"] });
+      m.heat = { p: ["quads", "glutes"], s: ["hams", "calves"], h: ["abs", "forearms"] };
+      m.build = function (scene, M) { flatBench(scene, M, ra[0], ra[2] - 0.50, top); return twoDB(M, scene); };
+      return m;
+    };
 
     /* preacher curl: the pad in front of the chest, under both arms (cable_curl~1 has it beside the body) */
     MOVES.preacher_curl = function () {
