@@ -549,7 +549,7 @@ details.hd>summary{border-radius:0;box-shadow:none;background:transparent}
 .toast span{font-size:13px;color:#a1a1a6}
 .lightbox{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.8);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);opacity:0;transition:opacity .22s;cursor:zoom-out}
 .lightbox.show{opacity:1}
-.lightbox img{max-width:min(94vw,920px);max-height:88vh;width:auto;height:auto;border-radius:20px;background:#fff;object-fit:contain;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.lightbox img{max-width:min(94vw,100%,920px);max-height:88vh;width:auto;height:auto;border-radius:20px;background:#fff;object-fit:contain;box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .lb-x{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);color:#fff;font-size:20px}
 
 /* ───────────── form videos ───────────── */
@@ -685,6 +685,45 @@ body.pop .big,body.pop .streak-chip{animation:bump .7s cubic-bezier(.2,.9,.3,1.3
   .t-stat .v{font-size:44px}
   .cta .btn{flex:1}
   .rest-pill{width:calc(100% - 24px);justify-content:space-between;padding-left:18px}
+}
+/* phones narrower than 390px: room for typed weights such as 102.5 and for the word "Intermediate" */
+@media (max-width:389px){
+  .lv{padding-left:3px;padding-right:3px}
+  .lv small{letter-spacing:.01em}
+  .log{padding-left:16px;padding-right:16px}
+  .lr{grid-template-columns:18px minmax(0,1fr) minmax(0,1fr) 40px;gap:6px}
+  .lr input{padding:0 34px 0 10px}
+  .lr label:first-of-type input{padding-right:25px}
+  .lr small{right:9px}
+}
+/* the narrowest phones, down to 280px */
+@media (max-width:350px){
+  .dpill .dw{font-size:min(10.5px,3.2vw)}
+  .hero h1{font-size:min(56px,17.5vw)}
+  .hero-prog{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:18px 16px 22px}
+  .rings-wrap{width:104px}
+  .legend{flex:1 1 136px}
+  .legend li{gap:7px;font-size:14px}
+  .wk{gap:4px}
+  .wd{flex:1;min-width:0}
+  .wd i{width:100%;max-width:34px;height:auto;aspect-ratio:1}
+  .work-bar .seg{display:flex;width:100%}
+  .work-bar .seg button{flex:auto;padding-left:0;padding-right:0}
+  .ex{padding-left:12px;padding-right:12px}
+  .lv{padding-left:2px;padding-right:2px}
+  .lv small{font-size:min(10.5px,3vw);letter-spacing:0}
+  .mus{grid-template-columns:min(96px,27vw) minmax(0,1fr)}
+  .log{padding-left:12px;padding-right:12px}
+  .lr{grid-template-columns:14px minmax(0,1fr) minmax(0,1fr) 40px;gap:5px}
+  .lr input,.lr label:first-of-type input{padding:14px 8px 0 9px}
+  .lr small{top:6px;right:auto;left:10px;transform:none;font-size:10px;line-height:1}
+  .tips{grid-template-columns:1fr}
+  .g3-cue,.g3-cue.s{gap:7px;max-width:calc(100% - 66px);padding:6px 10px 6px 8px;font-size:12px;line-height:1.2}
+  .hero-demo .g3-cue{max-width:calc(100% - 72px)}
+  .g3-info{padding:5px}
+  .g3-frame{display:none}
+  .tl-bar em{line-height:1;text-align:center;white-space:normal}
+  .dial .seg button{padding-left:10px;padding-right:10px;white-space:nowrap}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
