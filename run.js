@@ -132,7 +132,7 @@
     }
   };
   Object.keys(CARDS).forEach(function (id) {
-    var e = CARDS[id]; e.img = e.mv || id; e.ar = 0.94; e.still = 1; e.t = [1, 1, 1]; e.ends = ["Land", "Push off"]; e.r = 30; X[id] = e;
+    var e = CARDS[id]; e.img = e.mv || id; e.ar = 0.94; e.still = 1; e.t = [1, 1, 1]; e.ends = /^drill/.test(id) ? ["Left", "Right"] : ["Land", "Push off"]; e.r = 30; X[id] = e;
     e.km = /run|10k/.test(id) && id !== "stride_run" ? 1 : 0;      // counts for the kilometres you ran
   });
 

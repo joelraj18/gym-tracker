@@ -872,6 +872,140 @@
       ["LvvafZlo_t4", 1, "Breathe Better with Elizabeth"],
       ["7kpJ0QlRss4", 0, "American Lung Association"],
       ["_2l5UB__A7M", 0, "Canadian Lung Association"]
+    ],
+    /* Running (run.js) */
+    run_brisk: [
+      ["6npfAyxTejg", 1, "Human Kinetics"],
+      ["q3JYT_jKs7Y", 0, "SIKANA English"],
+      ["lrhkfx2sWVU", 0, "SIKANA English"],
+      ["biI6dSwbatM", 0, "SIKANA English"],
+      ["gknH0pQwohc", 0, "LIVESTRONG"]
+    ],
+    run_walk: [
+      ["hCQUlWPYd80", 1, "Jeff Galloway"],
+      ["EaC-NYUHb-s", 1, "Healthy Mom Maggie"],
+      ["YeZZ0lYwu-Y", 1, "The Old Ultra Runner"],
+      ["IzyNWr1ZJWU", 0, "Fleet Feet"],
+      ["b-3_HeDERlQ", 0, "Global Triathlon Network"]
+    ],
+    run_steady: [
+      ["X1mFWvpfTXQ", 1, "Nick Flintness"],
+      ["KxjWBtOdInk", 1, "Prime Training"],
+      ["vB0op-TSn_w", 1, "r4ucoaching"],
+      ["zX_TbrKjESU", 0, "The Running Channel"],
+      ["IycZvGlnzY8", 0, "The Run Experience"]
+    ],
+    run_quick: [
+      ["INZZA198yt0", 1, "Russel"],
+      ["6oJsSZi4aPU", 1, "Lee Grantham"],
+      ["GLkKykdMgQc", 0, "SIKANA English"],
+      ["KMf1pilGFac", 0, "The Running Channel"],
+      ["_IZ5_ks-tOc", 0, "RunArnoRun"]
+    ],
+    run_form: [
+      ["gkTg1nGSQpE", 1, "Find Your Stride"],
+      ["M9U9pk6yOIU", 1, "Personal Trainer"],
+      ["kM4Nk23JGy0", 1, "Chari Hawkins"],
+      ["brFHyOtTwH4", 0, "Global Triathlon Network"],
+      ["sScNDZu2MWk", 0, "James Dunne"]
+    ],
+    run_recovery: [
+      ["SBbT3qtp9vg", 1, "Lee Grantham"],
+      ["f3U2o9HVaTQ", 1, "Russel"],
+      ["dI8XIaFw3XM", 1, "Matthew Choi"],
+      ["25anI0tacE0", 0, "The Running Channel"],
+      ["LU869IX1gyM", 0, "Lee Grantham"]
+    ],
+    run_long: [
+      ["FxyL0x6wxhw", 1, "Jeremy Miller"],
+      ["B81KuSfJL0U", 1, "CADENZ Running Music"],
+      ["M6vajNWFmdU", 0, "Marathon Handbook"],
+      ["VRimgg7hc1k", 0, "Stephen Scullion - Olympic marathoner"],
+      ["IbxzpmWpo9M", 0, "The Run Experience"]
+    ],
+    run_first10k: [
+      ["_p3twckDcgE", 1, "Jacinta Robinson"],
+      ["gzoSLUrcR9E", 1, "Start Training at 26weeksai"],
+      ["2j1m3vE6S0M", 0, "Global Triathlon Network"],
+      ["c-BBROryCU0", 0, "The Running Channel"],
+      ["reRvO3r_Jpg", 0, "Global Triathlon Network"]
+    ],
+    run_tempo: [
+      ["OjRlt9VoR9E", 1, "Global Triathlon Network"],
+      ["dah3c7vFsoo", 1, "Run Explained"],
+      ["Y9EeHJJZJqQ", 1, "Russel"],
+      ["k5vqiyry2z8", 0, "Global Triathlon Network"],
+      ["Lf93FlcqMu0", 0, "The Running Channel"]
+    ],
+    run_intervals: [
+      ["inZv9bj7KKQ", 1, "NANDOFITLAB"],
+      ["V8u_llDIJSQ", 1, "Lee Grantham"],
+      ["TiL_Z4XB-lo", 1, "Dylan Marshall"],
+      ["O78pemR9xdM", 0, "SIKANA English"],
+      ["KWB62FfmpBI", 0, "Global Triathlon Network"]
+    ],
+    run_hills: [
+      ["rde-QFFjJUE", 1, "The Running Channel"],
+      ["eppOyZw0qI0", 1, "Will McMorran"],
+      ["afvcZEgF9M0", 1, "The Run Experience"],
+      ["fPfr5V8gmF4", 0, "Global Triathlon Network"],
+      ["6OwwCVSeN8o", 0, "Ben Parkes"]
+    ],
+    run_strides: [
+      ["NDJVldba9n0", 1, "Health & High Performance"],
+      ["-bJx4RpPHiA", 1, "Russel"],
+      ["7VdIRh9QFfQ", 1, "Slow Fast Run"],
+      ["IeZS646X44M", 0, "StrengthRunning"],
+      ["1i2ZPpXtuOk", 0, "The Run Experience"]
+    ],
+    run_race: [
+      ["CVqLAc_SU6I", 1, "Greg Pearson"],
+      ["uq1Gr3XiEA8", 1, "Scott Singleton"],
+      ["PLjUizQlXLI", 1, "Will McMorran"],
+      ["5YQQHqwxYzs", 0, "The Run Experience"],
+      ["h7vM7fWW9Uo", 0, "This Messy Happy"]
+    ],
+    run_march: [
+      ["98I8rynMBqM", 1, "Lyfestyle Athletics"],
+      ["u-6VgmcoBSk", 1, "Aiden Harvey"],
+      ["v8nBsa71t1Y", 1, "Joseph Bonini"],
+      ["gkf4699YjQA", 0, "Trackwired"],
+      ["2FgmKuOvKFs", 0, "Jason Curtis"]
+    ],
+    run_knees: [
+      ["d9kQK5Ds0wo", 1, "Chari Hawkins"],
+      ["SzLcJQGtg0U", 1, "Lyfestyle Athletics"],
+      ["LJMrXG_vPQ8", 1, "Lyfestyle Athletics"],
+      ["VKc58tjEVfs", 0, "StrengthRunning"],
+      ["s8zpf5a7pGY", 0, "Let's Get Running"]
+    ],
+    run_heels: [
+      ["JreIzPt1_Wc", 1, "Tri Fitness Store, Training and Events"],
+      ["rWjr4HKsfII", 1, "Tina Muir (Running For Real"],
+      ["nuRLTpz85-E", 1, "Mike SEALINE"],
+      ["kRR1i9btd_w", 0, "StrengthRunning"],
+      ["MmMejnYu1Uw", 0, "Health & High Performance"]
+    ],
+    run_treadmill: [
+      ["zeS4qu6bXy4", 1, "Chari Hawkins"],
+      ["VAf08o0vsC4", 1, "Saucony"],
+      ["UIyZUHq2UdU", 1, "TylerPath"],
+      ["FoxMGieAKUU", 0, "Global Triathlon Network"],
+      ["K6I24WgiiPw", 0, "Well+Good"]
+    ],
+    run_incline: [
+      ["XBOX7qPKrIs", 1, "CU Anschutz Health and Wellness Center"],
+      ["w_tl0akL6-U", 1, "SK Supergym"],
+      ["y_CoBECEdNA", 1, "DilekFit"],
+      ["9ccVxEvWtpA", 0, "VIVEHealthandFitness"],
+      ["NAsObfFJXvE", 0, "Live Lean TV Daily Exercises"]
+    ],
+    run_bike: [
+      ["6Xp-d7daua0", 1, "trainwell"],
+      ["J6csALpOY30", 1, "QubeCore Sports & Rehab"],
+      ["ew7MLq_-uuY", 1, "US Fitness Products"],
+      ["fW-gDFOLaCk", 0, "Live Lean TV Daily Exercises"],
+      ["jhPqTyejY_0", 0, "Sunny Health & Fitness"]
     ]
   };
 
@@ -915,7 +1049,11 @@
     /* Stretch & Breathe */
     seat_catcow: "seat_catcow", seat_twist: "seat_twist", chest_clasp: "chest_clasp", blade_squeeze: "blade_squeeze", seat_fig4: "seat_fig4", seat_ham: "seat_ham", kneel_hip: "kneel_hip", back_bend: "back_bend",
     chin_tuck: "chin_tuck", neck_side: "neck_side", neck_levator: "neck_levator", neck_turn: "neck_turn", shoulder_roll: "shoulder_roll", skull_rub: "skull_rub", temple_rub: "temple_rub",
-    belly_breath: "belly_breath", even_breath: "even_breath", box_breath: "box_breath", breath_478: "breath_478", sigh_breath: "sigh_breath", pursed_breath: "pursed_breath"
+    belly_breath: "belly_breath", even_breath: "even_breath", box_breath: "box_breath", breath_478: "breath_478", sigh_breath: "sigh_breath", pursed_breath: "pursed_breath",
+    /* Running */
+    brisk_walk: "run_brisk", run_walk: "run_walk", steady_run: "run_steady", quick_run: "run_quick", easy_run: "run_form", recovery_run: "run_recovery", long_run: "run_long", first_10k: "run_first10k",
+    tempo_run: "run_tempo", fast_run: "run_intervals", hill_run: "run_hills", stride_run: "run_strides", race_run: "run_race",
+    drill_march: "run_march", drill_knees: "run_knees", drill_heels: "run_heels", treadmill_run: "run_treadmill", incline_walk: "run_incline", bike_ride: "run_bike"
   };
 
   G.clipsFor = function (id) { return G.CLIPS[G.CLIP_OF[id]] || []; };
