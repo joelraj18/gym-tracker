@@ -5512,10 +5512,10 @@
       return runner(EASY, {
         cues: [
           { t: "Run tall, look ahead, relax your face", v: "tq", pins: ["head"] },
-          { t: "Lean a little forward from the ankles, not from the waist", v: "side", pins: ["chest", "hips"] },
-          { t: "Land softly, with the foot close to under your body", v: "feet", pins: ["footL", "footR"] },
+          { t: "Lean a little forward from the ankles", v: "side", pins: ["chest", "hips"] },
+          { t: "Land softly, close to under your body", v: "feet", pins: ["footL", "footR"] },
           { t: "Elbows bent about 90°, swing them back", v: "elbow", pins: ["elbowL"] },
-          { t: "Loose hands, low shoulders, hands stay out of the middle", v: "front", pins: ["gripL", "gripR"] },
+          { t: "Low shoulders, hands don't cross the middle", v: "front", pins: ["gripL", "gripR"] },
           { t: "Short, light steps, about 170 a minute", v: "tq", pins: [] }],
         acts: ["170 steps a minute", "Knees soften to about 40° on landing"]
       });
@@ -5523,12 +5523,12 @@
     MOVES.tempo_run = function () {
       return runner(TEMPO, {
         cues: [
-          { t: "Strong but in control: a few words are possible, a chat is not", v: "tq", pins: ["head"] },
+          { t: "Strong, but a few words are still possible", v: "tq", pins: ["head"] },
           { t: "Hips tall, lean from the ankles", v: "side", pins: ["chest", "hips"] },
           { t: "Quick feet, about 175 steps a minute", v: "feet", pins: ["footL", "footR"] },
           { t: "Drive the elbows back, keep the hands loose", v: "elbow", pins: ["elbowL"] },
           { t: "Low shoulders, deep and steady breaths", v: "front", pins: ["shoulderL", "shoulderR"] },
-          { t: "Hold the same pace from the first minute to the last", v: "tq", pins: [] }],
+          { t: "Same pace from the first minute to the last", v: "tq", pins: [] }],
         acts: ["175 steps a minute", "Knees lift higher than on an easy run"]
       });
     };
@@ -5536,7 +5536,7 @@
       return runner(FAST, {
         cues: [
           { t: "Fast and smooth, not an all-out sprint", v: "tq", pins: ["head"] },
-          { t: "Lift the knees and push the ground away behind you", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "Knees up, push the ground back", v: "side", pins: ["kneeL", "kneeR"] },
           { t: "Land under your body, not far out in front", v: "feet", pins: ["footL", "footR"] },
           { t: "Arms drive straight forward and back", v: "elbow", pins: ["elbowL"] },
           { t: "Jaw, neck and hands stay loose", v: "front", pins: ["head", "gripL", "gripR"] },
@@ -5551,7 +5551,7 @@
           { t: "Stay tall, chest up, hips high", v: "side", pins: ["chest", "hips"] },
           { t: "Knees up, land light on the front of the foot", v: "feet", pins: ["footL", "footR"] },
           { t: "Big arm swing, front to back, hands loose", v: "elbow", pins: ["elbowL"] },
-          { t: "Ease off for the last 5 seconds, then walk until you breathe calmly", v: "tq", pins: [] }],
+          { t: "Ease off for the last 5 seconds, then walk", v: "tq", pins: [] }],
         acts: ["190 steps a minute", "Long, fast steps"]
       });
     };
@@ -5559,7 +5559,7 @@
       return runner(HILL, {
         cues: [
           { t: "Look up the hill, a few metres ahead", v: "tq", pins: ["head"] },
-          { t: "Lean into the hill with your whole body, don't fold at the waist", v: "side", pins: ["chest", "hips"] },
+          { t: "Lean into the hill with your whole body", v: "side", pins: ["chest", "hips"] },
           { t: "Shorter steps, knees up", v: "side", pins: ["kneeL", "kneeR"] },
           { t: "Push off from the balls of your feet", v: "feet", pins: ["footL", "footR"] },
           { t: "Pump your arms", v: "elbow", pins: ["elbowL"] },
@@ -5573,7 +5573,7 @@
           { t: "March forward on the balls of your feet", v: "tq", pins: ["footL", "footR"] },
           { t: "Lift one knee to hip height, toes pulled up", v: "side", pins: ["kneeL", "kneeR"] },
           { t: "Standing leg straight, hips tall", v: "spine", pins: ["hips"] },
-          { t: "The opposite arm comes forward with the knee", v: "front", pins: ["elbowL", "elbowR"] },
+          { t: "Opposite arm forward with the knee", v: "front", pins: ["elbowL", "elbowR"] },
           { t: "Put the foot down under your body", v: "feet", pins: ["footL", "footR"] }],
         heat: { p: ["quads", "glutes", "calves"], s: [], h: ["abs"] }, acts: ["Knee to hip height", "Slow and exact"]
       });
@@ -5604,23 +5604,23 @@
     MOVES.treadmill_run = function () {
       return runner(extend(EASY, { belt: 1, y: 0.2 }), {
         cues: [
-          { t: "Clip the safety cord to your shirt, start with a slow belt", v: "tq", pins: ["belly"] },
-          { t: "Run in the middle of the belt, not right at the front", v: "side", pins: ["hips"] },
+          { t: "Clip on the safety cord, start slowly", v: "tq", pins: ["belly"] },
+          { t: "Run in the middle of the belt", v: "side", pins: ["hips"] },
           { t: "Look ahead, not down at your feet", v: "front", pins: ["head"] },
-          { t: "Let go of the rails and swing your arms", v: "elbow", pins: ["elbowL"] },
+          { t: "Let go of the rails, swing your arms", v: "elbow", pins: ["elbowL"] },
           { t: "Short, light steps, about 170 a minute", v: "feet", pins: ["footL", "footR"] },
-          { t: "Slow the belt to a walk before you step off", v: "tq", pins: [] }],
+          { t: "Slow to a walk before you step off", v: "tq", pins: [] }],
         views: BELT, acts: ["170 steps a minute", "Same form as outside"]
       });
     };
     MOVES.incline_walk = function () {
       return runner(extend(WALK, { belt: 1, y: 0.22, slope: 3.4, v: 1.45, T: 0.94, H: 0.914, z: 0.345, lean: 8, th: [[0.35, 20], [0.7, 36]], kn: [[0.25, 64], [0.5, 60], [0.8, 26]], an: [[0.3, 3], [0.6, -5], [0.85, -4]] }), {
         cues: [
-          { t: "Set the belt to a brisk walk, then add 4–8% incline", v: "tq", pins: [] },
-          { t: "Lean a little into the slope, back straight", v: "side", pins: ["chest", "hips"] },
-          { t: "Heel touches first, then push through the ball of the foot", v: "feet", pins: ["footL", "footR"] },
-          { t: "Don't hang on to the rails, swing your arms", v: "elbow", pins: ["elbowL"] },
-          { t: "Breathe faster, but keep talking possible", v: "front", pins: ["head"] }],
+          { t: "Brisk walk first, then 4–8% incline", v: "tq", pins: [] },
+          { t: "Lean in a little, back straight", v: "side", pins: ["chest", "hips"] },
+          { t: "Heel first, then push off the ball of the foot", v: "feet", pins: ["footL", "footR"] },
+          { t: "Let go of the rails, swing your arms", v: "elbow", pins: ["elbowL"] },
+          { t: "You breathe faster but can still talk", v: "front", pins: ["head"] }],
         views: BELT, acts: ["128 steps a minute", "Incline 6%"]
       });
     };
@@ -5636,10 +5636,10 @@
       return cycle(at, TT, {
         end: 0.5, frame: { c: [0, 0.89, 0.10], r: 1.16 }, views: { tq: [58, 10, 1], front: [14, 8, 1], back: [180, 12, 1], grip: [50, 18, 0.5, "gripL"], elbow: [80, 8, 0.7, "chest"], spine: [90, 4, 0.85, "belly"], feet: [80, 6, 0.62, "hub"] },
         cues: [
-          { t: "Set the saddle so your knee stays a little bent at the bottom", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "Saddle height: knee a little bent at the bottom", v: "side", pins: ["kneeL", "kneeR"] },
           { t: "The ball of the foot sits on the pedal", v: "feet", pins: ["footL", "footR"] },
           { t: "Light grip, soft elbows, low shoulders", v: "grip", pins: ["gripL", "gripR"] },
-          { t: "Turn the pedals 80 to 90 times a minute", v: "side", pins: ["footL"] },
+          { t: "80 to 90 turns a minute", v: "side", pins: ["footL"] },
           { t: "Hips stay still on the saddle", v: "back", pins: ["hips"] },
           { t: "Easy resistance: you can still talk", v: "tq", pins: ["head"] }],
         heat: { p: ["quads", "glutes"], s: ["hams", "calves"], h: ["abs"] }, acts: ["85 turns a minute", "No impact on knees and shins"],
