@@ -616,7 +616,7 @@
     "leg_curl~0": "seated_leg_curl", "calf_raise": "standing_calf_raise", "calf_raise~1": "one_leg_calf_raise"
   };
 
-  G.ONLY_ALT = ONLY_ALT;
+  G.ONLY_ALT = ONLY_ALT; G.altRow = row;      // run.js uses row() too
   /* lines of page text that differ between the plans */
   var VIDEOS = " Form videos stream from YouTube and belong to their creators.";
   var OWN = { work: "Each demo plays at the exercise’s own tempo. The first number is the move, the second the hold and the third the return. Pick your level and log every set.", hand: "Progressive overload, recovery and form. The same rules fit every plan." };

@@ -63,6 +63,11 @@
   </section>
   <nav class="plans" id="plans" aria-label="Plans"></nav>
   <section class="home-h home-s">
+    <h2><span class="grad">Running.</span></h2>
+    <p class="lead">Build up to 10 km without stopping. Then run it faster.</p>
+  </section>
+  <nav class="plans one" id="runs" aria-label="Running"></nav>
+  <section class="home-h home-s">
     <h2><span class="grad">Stretch &amp; breathe.</span></h2>
     <p class="lead">For long hours of sitting, a headache, or a calmer mind.</p>
   </section>
@@ -73,6 +78,15 @@
 
 <main id="plan" tabindex="-1" hidden>
   <section id="hero" class="hero" aria-live="polite"></section>
+
+  <section class="sec" id="roadSec" aria-labelledby="roadH" hidden>
+    <header class="sh">
+      <p class="eyebrow" id="roadEye"></p>
+      <h2 id="roadH">Road to 10 km.</h2>
+      <p class="sub" id="roadSub"></p>
+    </header>
+    <div id="roadBody"></div>
+  </section>
 
   <section class="sec" id="streakSec" aria-labelledby="streakH">
     <header class="sh">
@@ -85,9 +99,9 @@
 
   <section class="sec" id="warmup" aria-labelledby="warmTitle">
     <header class="sh">
-      <p class="eyebrow">Before you lift · 10 min</p>
+      <p class="eyebrow" id="warmEye">Before you lift · 10 min</p>
       <h2 id="warmTitle">Warm-up.</h2>
-      <p class="sub">Raise your heart rate, open the joints you’re about to load, and switch on the muscles. Every demo loops on its own, so you can follow along.</p>
+      <p class="sub" id="warmSub">Raise your heart rate, open the joints you’re about to load, and switch on the muscles. Every demo loops on its own, so you can follow along.</p>
       <p class="count" id="warmCount"></p>
     </header>
     <div id="warmBody"></div>
@@ -163,6 +177,7 @@
 
 <script src="data.js?v=20261230-2"></script>
 <script src="plans.js?v=20261230-2"></script>
+<script src="run.js?v=20261230-2"></script>
 <script src="calm.js?v=20261230-2"></script>
 <script src="videos.js?v=20261230-2"></script>
 <script src="poses.js?v=20261230-2"></script>

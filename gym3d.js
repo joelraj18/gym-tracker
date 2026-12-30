@@ -5345,6 +5345,323 @@
       });
     };
   })();
+  /* ───────── running ─────────
+     One cycle is two steps. The figure stays in place and the ground moves back under it, so that a standing foot is fixed to the ground.
+     On the ground the leg follows the foot; in the air thigh, knee and ankle follow measured curves (contact times: Patoz 2022, joint angles: Quan 2021, Roggio 2022). */
+  (function () {
+    /* a smooth curve (cubic spline) through [x, y] points; s0, s1: its slope at the two ends */
+    function curve(p, s0, s1) {
+      var n = p.length - 1, h = [], a = [0], b = [1], c = [0], d = [s0], m = [], i, w;
+      for (i = 0; i < n; i++) h[i] = p[i + 1][0] - p[i][0];
+      for (i = 1; i < n; i++) { a[i] = h[i]; b[i] = 2 * (h[i - 1] + h[i]); c[i] = h[i - 1]; d[i] = 3 * (h[i] * (p[i][1] - p[i - 1][1]) / h[i - 1] + h[i - 1] * (p[i + 1][1] - p[i][1]) / h[i]); }
+      a[n] = 0; b[n] = 1; c[n] = 0; d[n] = s1;
+      for (i = 1; i <= n; i++) { w = a[i] / b[i - 1]; b[i] -= w * c[i - 1]; d[i] -= w * d[i - 1]; }
+      m[n] = d[n] / b[n]; for (i = n - 1; i >= 0; i--) m[i] = (d[i] - c[i] * m[i + 1]) / b[i];
+      return function (x) {
+        var k = 0, t, t2, t3; x = clamp(x, p[0][0], p[n][0]); while (k < n - 1 && x > p[k + 1][0]) k++;
+        t = (x - p[k][0]) / h[k]; t2 = t * t; t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * p[k][1] + (t3 - 2 * t2 + t) * h[k] * m[k] + (3 * t2 - 2 * t3) * p[k + 1][1] + (t3 - t2) * h[k] * m[k + 1];
+      };
+    }
+    function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+    var TAU = 2 * Math.PI, BEND = 48;                                // BEND: how far the toes bend at push-off before the foot rolls on over their tips
+    /* o.v speed in m/s · T seconds per cycle · d share of the cycle one foot is on the ground · H height of the hips, A half their travel up and down, low: when in the stance they are lowest
+       o.z how far in front of the hip the ankle lands · x how far beside the middle · slope of the ground in degrees · y height of the ground at the middle
+       o.heel: lift of the heel over the stance, as [share, degrees], end slopes h0, h1 (below 0 the foot rolls over the heel) · th, kn, an: thigh, knee and ankle in the air between push-off and landing
+       o.lean, yaw, drop: trunk, turn and tilt of the pelvis · arm: [middle, swing, elbow, how much more it bends in front] */
+    function gait(o) {
+      var L1 = B.th, L2 = B.sh, sl = (o.slope || 0) * DEG, cs = Math.cos(sl), sn = Math.sin(sl), y0 = o.y == null ? 0.02 : o.y, w = 1 - o.d, e = 1e-3, wide = o.x == null ? 0.05 : o.x;
+      var heel = curve(o.heel, o.h0 || 0, o.h1 || 0), turn = o.turn == null ? 1 : o.turn;
+      function frac(x) { return x - Math.floor(x); }
+      function pelvis(f) {
+        return { p: [(o.sway || 0.012) * Math.sin(TAU * f), y0 + o.H - o.A * Math.cos(2 * TAU * (f - o.d * (o.low || 0.5))), 0], r: [o.lean, -o.yaw * Math.cos(TAU * f), o.drop * Math.sin(TAU * (f + 0.03))] };
+      }
+      function hip(f) { var P = pelvis(f); return add(P.p, qrot(qeuler(P.r[0] * DEG, P.r[1] * DEG, P.r[2] * DEG), [B.hipW, 0, 0])); }      // of the left leg
+      /* the standing foot: its ankle [height, forward] along the ground, the lift of the heel, the bend of the toes */
+      function foot(s) {
+        var g = heel(s), p = g * DEG, c = Math.cos(p), q = Math.sin(p), z = o.z - o.v * o.T * o.d * s, t, r;
+        if (g < 0) return [0.08 * c - 0.06 * q, z - 0.06 + 0.08 * q + 0.06 * c, g, 0];
+        t = g < 0.6 * BEND ? g : BEND * (1 - 0.4 * Math.exp(1.5 - g / (0.4 * BEND))); r = (g - t) * DEG;
+        return [0.028 * Math.cos(r) + 0.07 * Math.sin(r) + 0.052 * c + 0.118 * q, z + 0.188 - 0.07 * Math.cos(r) + 0.028 * Math.sin(r) + 0.052 * q - 0.118 * c, g, t];
+      }
+      function stand(f) {
+        var k = foot(f / o.d), h = hip(f), a = [wide, y0 + k[0] * cs + k[1] * sn, k[1] * cs - k[0] * sn], dy = a[1] - h[1], dz = a[2] - h[2], L = Math.min(Math.sqrt(dy * dy + dz * dz), (L1 + L2) * 0.9995);
+        var kn = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - L * L) / (2 * L1 * L2), -1, 1)), th = Math.atan2(dz, -dy) + Math.acos(clamp((L1 * L1 + L * L - L2 * L2) / (2 * L1 * L), -1, 1));
+        return { a: a, pitch: k[2] - (o.slope || 0), toe: k[3], th: th / DEG, kn: kn / DEG };
+      }
+      /* the curves in the air start and end with the angles, and the speed, of the leg on the ground */
+      var up = stand(o.d - 1e-6), up1 = stand(o.d - e), dn = stand(0), dn1 = stand(e);
+      function an(q) { return q.pitch + q.th - q.kn; }
+      function air(key, f) { return curve([[0, f(up)]].concat(o[key], [[1, f(dn)]]), (f(up) - f(up1)) / e * w, (f(dn1) - f(dn)) / e * w); }
+      var TH = air("th", function (q) { return q.th; }), KN = air("kn", function (q) { return q.kn; }), AN = air("an", an);
+      function leg(f) {
+        f = frac(f); if (f < o.d) return stand(f);
+        var s = (f - o.d) / w, th = TH(s), kn = KN(s), h = hip(f), x = th * DEG, y = (th - kn) * DEG, q = Math.sin(Math.PI * s);
+        return { a: [mixn(wide, h[0] - 0.015, q * q), h[1] - L1 * Math.cos(x) - L2 * Math.cos(y), h[2] + L1 * Math.sin(x) + L2 * Math.sin(y)], pitch: AN(s) - th + kn, toe: up.toe * (1 - smooth(s / (o.un || 0.2))) + dn.toe * smooth(s * 5 - 4), th: th, kn: kn };
+      }
+      function spec(q, s) {
+        var p = q.pitch * DEG, m = (q.th - q.kn / 2) * DEG;             // the knee points forward, square to the line from hip to ankle
+        return { a: [s * q.a[0], q.a[1], q.a[2]], fdir: [s * 0.06, -Math.sin(p), Math.cos(p)], up: [0, Math.cos(p), Math.sin(p)], pole: [0.02 * s, Math.sin(m), Math.cos(m)], toe: q.toe };
+      }
+      function arm(f) {
+        var c = -Math.cos(TAU * (f - 0.02)), a = (o.arm[0] + o.arm[1] * c) * DEG, k = 0.5 + 0.5 * c;             // k: 0 = elbow behind the back, 1 = hand in front of the chest
+        return { dir: [mixn(0.20, 0.13, k), -Math.cos(a), Math.sin(a)], bend: [mixn(-0.05, -0.36, k), Math.sin(a), Math.cos(a)], el: o.arm[2] + o.arm[3] * c, pron: 90, curl: 0.5, spread: 0.1 };
+      }
+      function at(u) {
+        var f = frac(u), P = pelvis(f), t = -P.r[1] * (1 + turn), n = -(P.r[1] + t);      // t: the chest turns against the pelvis, n: the head stays where it is
+        return { root: P, lumbar: [0, -P.r[2] * 0.6, t * 0.5], thorax: [0, -P.r[2] * 0.4, t * 0.5], neck: [-o.lean * 0.5, 0, n * 0.5], head: [-o.lean * 0.3, 0, n * 0.5], sh: [0, 0],
+          armL: arm(f), armR: arm(f + 0.5), legL: spec(leg(f), 1), legR: spec(leg(f + 0.5), -1) };
+      }
+      return { at: at, leg: leg, o: o, step: o.v * o.T };
+    }
+    /* the ground: a strip of running track. The white dashes at both sides move back as fast as the standing foot */
+    var TRACK = null;
+    function track(o) {
+      return function (scene, M) {
+        var g = new T.Group(), sl = (o.slope || 0) * DEG, y0 = o.y == null ? 0.02 : o.y, LEN = 2.7, GAP = 0.9, i, rows = [];
+        if (!TRACK) TRACK = new T.MeshStandardMaterial({ color: 0xb4593f, roughness: 0.92 });
+        scene.add(g); g.position.y = y0; g.rotation.x = -sl;
+        mesh(g, gBox(1.16, 0.02, LEN), TRACK, [0, -0.0102, 0]);
+        [1, -1].forEach(function (s) { for (i = 0; i < 4; i++) rows.push([mesh(g, gBox(0.045, 0.004, 1), M.sole, [s * 0.46, 0.0004, 0]), i]); });
+        return function (K, u) {
+          var run = u * o.v * o.T % GAP;
+          rows.forEach(function (r) {
+            var a = -LEN / 2 + r[1] * GAP - run, b = a + 0.45; a = clamp(a, -LEN / 2, LEN / 2); b = clamp(b, -LEN / 2, LEN / 2);
+            r[0].visible = b - a > 0.01; r[0].position.z = (a + b) / 2; r[0].scale.z = Math.max(0.01, b - a);
+          });
+          K.J.low = [0, y0 + 0.24, -0.06];                              // a fixed point for the camera that watches the feet
+        };
+      };
+    }
+    /* a treadmill: the lines on its belt move back as fast as the standing foot */
+    function mill(o) {
+      return function (scene, M) {
+        var g = new T.Group(), GAP = 0.5, Z0 = -0.94, Z1 = 0.62, i, rows = [], m = (Z0 + Z1) / 2;
+        scene.add(g); g.position.y = o.y; g.rotation.x = -(o.slope || 0) * DEG;
+        mesh(g, gBox(0.50, 0.02, Z1 - Z0), M.rubber, [0, -0.0102, m]);
+        for (i = 0; i < 4; i++) rows.push(mesh(g, gBox(0.44, 0.003, 0.018), M.stack, [0, 0.0006, 0]));
+        [1, -1].forEach(function (s) {
+          mesh(g, gPad(0.09, 0.10, Z1 - Z0 + 0.06, 0.02), M.frame, [s * 0.30, -0.04, m]);
+          aim(stick(g, 0.026, M.frame), [s * 0.34, -0.04, 0.82], [s * 0.34, 0.98, 0.72]); aim(stick(g, 0.018, M.pad), [s * 0.34, 0.86, 0.735], [s * 0.34, 0.84, 0.44]);
+        });
+        mesh(g, gPad(0.68, 0.15, 0.36, 0.04), M.stack, [0, -0.01, 0.82]); mesh(g, gPad(0.68, 0.05, 0.24, 0.02), M.plate, [0, 1.02, 0.74], null, [-0.95, 0, 0]);
+        aim(stick(g, 0.03, M.frame), [-0.3, -0.10, -0.80], [0.3, -0.10, -0.80]);
+        return function (K, u) {
+          var run = u * o.v * o.T % GAP;
+          rows.forEach(function (r, k) { var z = Z1 - 0.02 - k * GAP - run; r.visible = z > Z0 + 0.02; r.position.z = z; });
+          K.J.low = [0, o.y + 0.24, -0.06];
+        };
+      };
+    }
+    var RUNW = { p: "Working", s: "Also working", h: "Holding still", mv: " · works", as: " · works", hd: " · steady", names: { abs: "Core" },
+      views: { grip: "Hands", elbow: "Arms", spine: "Posture" }, key: 'The dashed line is the path of one foot, seen from the runner · <u style="color:#30d158">green arrow</u> where it is going' };
+    /* a demo that repeats a cycle of T seconds: a few cycles at real speed, then one in slow motion */
+    function cycle(at, T, d) {
+      var n = Math.round(3.6 / T);
+      d.at = at; d.k0 = at(0); d.k1 = at(d.end); d.tempo = [1, 1, 1]; d.loop = 1;
+      d.beats = [["roll", +(n * T).toFixed(2), 0, n, "Real speed"], ["roll", +(4 * T).toFixed(2), n, n + 1, "Slow motion"]];
+      d.len = d.cues.length * (d.beats[0][1] + d.beats[1][1]); d.frame = d.frame || { c: [0, 0.93, -0.03], r: 1.22 }; d.trail = [["footL", "footR"]];
+      d.views = extend({ tq: [52, 9, 1], front: [0, 6, 1], side: [90, 3, 1], back: [180, 10, 1], top: [0, 70, 1], grip: [38, 12, 0.5, "chest"], elbow: [72, 10, 0.62, "chest"], spine: [90, 3, 0.8, "belly"], feet: [84, 5, 0.52, "low"] }, d.views || {});
+      d.words = extend(RUNW, d.words || {}); return def(d);
+    }
+    function runner(o, d) {
+      var G = gait(o); d.end = o.d; d.gait = G; d.build = (o.belt ? mill : track)(o); d.heat = d.heat || { p: ["quads", "glutes", "hams", "calves"], s: [], h: ["abs"] };
+      if (o.belt) d.frame = { c: [0, 1.02, 0.02], r: 1.3 };
+      return cycle(G.at, o.T, d);
+    }
+    /* every pace: speed and steps first, then the leg on the ground (heel) and in the air (th, kn, an) */
+    var WALK = { v: 1.6, T: 0.92, d: 0.60, H: 0.920, A: 0.013, z: 0.345, low: 0.05, yaw: 9, drop: 4, lean: 4, x: 0.062, sway: 0.018, turn: 0.8, un: 0.35, arm: [-9, 25, 78, 8],
+      heel: [[0, -18], [0.07, -6], [0.14, 0], [0.35, 0], [0.56, 0], [0.7, 4.8], [0.8, 14.7], [0.9, 35], [1, 64]], h0: 210, h1: 300,
+      th: [[0.35, 14], [0.7, 29]], kn: [[0.25, 62], [0.5, 50], [0.8, 14]], an: [[0.3, 3], [0.6, -3], [0.85, -3]] };
+    var EASY = { v: 2.6, T: 0.71, d: 0.365, H: 0.908, A: 0.030, z: 0.172, low: 0.47, yaw: 6, drop: 3, lean: 7, arm: [-19, 29, 88, 8],
+      heel: [[0, 0], [0.36, 0], [0.5, 4], [0.7, 18], [0.85, 33], [1, 54]], h1: 145,
+      th: [[0.12, -20], [0.5, 11], [0.8, 35]], kn: [[0.12, 38], [0.45, 92], [0.72, 64]], an: [[0.12, 24], [0.5, 4], [0.8, -2]] };
+    var TEMPO = { v: 3.3, T: 0.69, d: 0.335, H: 0.902, A: 0.032, z: 0.222, low: 0.47, yaw: 7, drop: 3.5, lean: 8, arm: [-18, 34, 90, 9],
+      heel: [[0, 0], [0.38, 0], [0.5, 3.1], [0.7, 18], [0.85, 35.5], [1, 59.5]], h1: 176,
+      th: [[0.12, -21], [0.5, 16], [0.8, 44]], kn: [[0.12, 40], [0.45, 101], [0.72, 74]], an: [[0.12, 24], [0.5, 4], [0.8, -3]] };
+    var FAST = { v: 4.0, T: 0.665, d: 0.30, H: 0.898, A: 0.033, z: 0.25, low: 0.47, yaw: 8, drop: 4, lean: 8, arm: [-17, 40, 92, 10],
+      heel: [[0, 0], [0.4, 0], [0.5, 2.1], [0.7, 15.1], [0.85, 32.5], [1, 57.9]], h1: 186,
+      th: [[0.12, -22], [0.5, 20], [0.8, 52]], kn: [[0.12, 42], [0.45, 109], [0.72, 82]], an: [[0.12, 24], [0.5, 4], [0.8, -3]] };
+    var STRIDE = { v: 5.0, T: 0.63, d: 0.26, H: 0.897, A: 0.031, z: 0.275, low: 0.47, yaw: 9, drop: 4, lean: 8, arm: [-16, 46, 92, 12],
+      heel: [[0, 6], [0.2, 2], [0.4, 1], [0.5, 2.5], [0.7, 12], [0.85, 28], [1, 53.5]], h0: -30, h1: 186,
+      th: [[0.12, -22], [0.5, 26], [0.8, 60]], kn: [[0.12, 44], [0.45, 117], [0.72, 90]], an: [[0.12, 24], [0.5, 4], [0.8, -3]] };
+    var HILL = { v: 2.4, T: 0.70, d: 0.385, H: 0.908, A: 0.030, z: 0.20, low: 0.47, slope: 4.6, y: 0.14, yaw: 7, drop: 3.5, lean: 11, arm: [-16, 36, 92, 10],
+      heel: [[0, 0], [0.36, 0], [0.5, 6.8], [0.7, 28], [0.85, 40.6], [1, 58.9]], h1: 142,
+      th: [[0.12, -16], [0.5, 22], [0.8, 50]], kn: [[0.12, 36], [0.45, 96], [0.72, 76]], an: [[0.12, 24], [0.5, 4], [0.8, -3]] };
+    var MARCH = { v: 0.62, T: 1.16, d: 0.58, H: 0.956, A: 0.008, z: 0.19, low: 0.05, yaw: 4, drop: 2, lean: 2, x: 0.07, sway: 0.03, un: 0.3, arm: [-8, 36, 90, 8],
+      heel: [[0, 14], [0.3, 8], [0.6, 12], [0.85, 24], [1, 38]], h0: -20, h1: 100,
+      th: [[0.24, 44], [0.5, 88], [0.76, 58]], kn: [[0.24, 82], [0.5, 100], [0.76, 58]], an: [[0.24, 2], [0.5, -8], [0.76, -4]] };
+    var KNEES = { v: 0.95, T: 0.56, d: 0.35, H: 0.949, A: 0.028, z: 0.12, low: 0.47, yaw: 4, drop: 2, lean: 3, x: 0.07, arm: [-10, 36, 90, 8],
+      heel: [[0, 14], [0.4, 7], [0.7, 16], [1, 36]], h0: -40, h1: 90,
+      th: [[0.2, 22], [0.5, 87], [0.8, 60]], kn: [[0.2, 62], [0.5, 106], [0.8, 68]], an: [[0.12, 12], [0.5, -6], [0.8, 0]] };
+    var HEELS = { v: 1.1, T: 0.58, d: 0.36, H: 0.945, A: 0.026, z: 0.11, low: 0.47, yaw: 4, drop: 2, lean: 4, x: 0.07, arm: [-14, 28, 90, 8],
+      heel: [[0, 12], [0.4, 5], [0.7, 17], [1, 40]], h0: -40, h1: 100,
+      th: [[0.2, -8], [0.5, 12], [0.76, 30], [0.92, 22]], kn: [[0.2, 74], [0.48, 134], [0.74, 100], [0.9, 40]], an: [[0.2, 22], [0.5, 16], [0.8, 0], [0.92, 4]] };
+    MOVES.brisk_walk = function () {
+      return runner(WALK, {
+        cues: [
+          { t: "Walk tall and look ahead", v: "tq", pins: ["head"] },
+          { t: "Heel touches first, then roll over to the toes", v: "feet", pins: ["footL", "footR"] },
+          { t: "Bend your elbows and swing your arms", v: "elbow", pins: ["elbowL"] },
+          { t: "Push off with the back foot", v: "side", pins: ["footL"] },
+          { t: "Quick steps, about 130 a minute", v: "tq", pins: [] }],
+        acts: ["130 steps a minute", "One foot is always on the ground"]
+      });
+    };
+    MOVES.easy_run = function () {
+      return runner(EASY, {
+        cues: [
+          { t: "Run tall, look ahead, relax your face", v: "tq", pins: ["head"] },
+          { t: "Lean a little forward from the ankles, not from the waist", v: "side", pins: ["chest", "hips"] },
+          { t: "Land softly, with the foot close to under your body", v: "feet", pins: ["footL", "footR"] },
+          { t: "Elbows bent about 90°, swing them back", v: "elbow", pins: ["elbowL"] },
+          { t: "Loose hands, low shoulders, hands stay out of the middle", v: "front", pins: ["gripL", "gripR"] },
+          { t: "Short, light steps, about 170 a minute", v: "tq", pins: [] }],
+        acts: ["170 steps a minute", "Knees soften to about 40° on landing"]
+      });
+    };
+    MOVES.tempo_run = function () {
+      return runner(TEMPO, {
+        cues: [
+          { t: "Strong but in control: a few words are possible, a chat is not", v: "tq", pins: ["head"] },
+          { t: "Hips tall, lean from the ankles", v: "side", pins: ["chest", "hips"] },
+          { t: "Quick feet, about 175 steps a minute", v: "feet", pins: ["footL", "footR"] },
+          { t: "Drive the elbows back, keep the hands loose", v: "elbow", pins: ["elbowL"] },
+          { t: "Low shoulders, deep and steady breaths", v: "front", pins: ["shoulderL", "shoulderR"] },
+          { t: "Hold the same pace from the first minute to the last", v: "tq", pins: [] }],
+        acts: ["175 steps a minute", "Knees lift higher than on an easy run"]
+      });
+    };
+    MOVES.fast_run = function () {
+      return runner(FAST, {
+        cues: [
+          { t: "Fast and smooth, not an all-out sprint", v: "tq", pins: ["head"] },
+          { t: "Lift the knees and push the ground away behind you", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "Land under your body, not far out in front", v: "feet", pins: ["footL", "footR"] },
+          { t: "Arms drive straight forward and back", v: "elbow", pins: ["elbowL"] },
+          { t: "Jaw, neck and hands stay loose", v: "front", pins: ["head", "gripL", "gripR"] },
+          { t: "Run the last one as fast as the first", v: "tq", pins: [] }],
+        acts: ["180 steps a minute", "Heels come up toward the hips"]
+      });
+    };
+    MOVES.stride_run = function () {
+      return runner(STRIDE, {
+        cues: [
+          { t: "Speed up smoothly over the first 5 seconds", v: "tq", pins: [] },
+          { t: "Stay tall, chest up, hips high", v: "side", pins: ["chest", "hips"] },
+          { t: "Knees up, land light on the front of the foot", v: "feet", pins: ["footL", "footR"] },
+          { t: "Big arm swing, front to back, hands loose", v: "elbow", pins: ["elbowL"] },
+          { t: "Ease off for the last 5 seconds, then walk until you breathe calmly", v: "tq", pins: [] }],
+        acts: ["190 steps a minute", "Long, fast steps"]
+      });
+    };
+    MOVES.hill_run = function () {
+      return runner(HILL, {
+        cues: [
+          { t: "Look up the hill, a few metres ahead", v: "tq", pins: ["head"] },
+          { t: "Lean into the hill with your whole body, don't fold at the waist", v: "side", pins: ["chest", "hips"] },
+          { t: "Shorter steps, knees up", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "Push off from the balls of your feet", v: "feet", pins: ["footL", "footR"] },
+          { t: "Pump your arms", v: "elbow", pins: ["elbowL"] },
+          { t: "Walk back down slowly, that is your rest", v: "tq", pins: [] }],
+        acts: ["Shorter steps than on flat ground", "Knees lift higher"]
+      });
+    };
+    MOVES.drill_march = function () {
+      return runner(MARCH, {
+        cues: [
+          { t: "March forward on the balls of your feet", v: "tq", pins: ["footL", "footR"] },
+          { t: "Lift one knee to hip height, toes pulled up", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "Standing leg straight, hips tall", v: "spine", pins: ["hips"] },
+          { t: "The opposite arm comes forward with the knee", v: "front", pins: ["elbowL", "elbowR"] },
+          { t: "Put the foot down under your body", v: "feet", pins: ["footL", "footR"] }],
+        heat: { p: ["quads", "glutes", "calves"], s: [], h: ["abs"] }, acts: ["Knee to hip height", "Slow and exact"]
+      });
+    };
+    MOVES.drill_knees = function () {
+      return runner(KNEES, {
+        cues: [
+          { t: "Small, quick steps, moving forward slowly", v: "tq", pins: [] },
+          { t: "Knees up to hip height", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "Stay upright, don't lean back", v: "spine", pins: ["chest", "hips"] },
+          { t: "Light and springy on the balls of your feet", v: "feet", pins: ["footL", "footR"] },
+          { t: "Arms at 90°, moving with the legs", v: "front", pins: ["elbowL", "elbowR"] }],
+        heat: { p: ["quads", "glutes", "calves"], s: [], h: ["abs"] }, acts: ["Knees to hip height", "About 210 steps a minute"]
+      });
+    };
+    MOVES.drill_heels = function () {
+      return runner(HEELS, {
+        cues: [
+          { t: "Jog forward slowly with small steps", v: "tq", pins: [] },
+          { t: "Pull the heel up toward your glutes", v: "side", pins: ["ankleL", "ankleR"] },
+          { t: "Knees point down, just in front of your body", v: "spine", pins: ["kneeL", "kneeR"] },
+          { t: "Light and springy on the balls of your feet", v: "feet", pins: ["footL", "footR"] },
+          { t: "Stay tall, arms at 90°", v: "front", pins: ["elbowL", "elbowR"] }],
+        heat: { p: ["hams", "calves"], s: ["glutes"], h: ["abs"] }, acts: ["Heel toward the glutes", "About 205 steps a minute"]
+      });
+    };
+    var BELT = { tq: [48, 12, 1.05], front: [26, 12, 1.08], back: [180, 12, 1.05], grip: [60, 14, 0.55, "chest"] };
+    MOVES.treadmill_run = function () {
+      return runner(extend(EASY, { belt: 1, y: 0.2 }), {
+        cues: [
+          { t: "Clip the safety cord to your shirt, start with a slow belt", v: "tq", pins: ["belly"] },
+          { t: "Run in the middle of the belt, not right at the front", v: "side", pins: ["hips"] },
+          { t: "Look ahead, not down at your feet", v: "front", pins: ["head"] },
+          { t: "Let go of the rails and swing your arms", v: "elbow", pins: ["elbowL"] },
+          { t: "Short, light steps, about 170 a minute", v: "feet", pins: ["footL", "footR"] },
+          { t: "Slow the belt to a walk before you step off", v: "tq", pins: [] }],
+        views: BELT, acts: ["170 steps a minute", "Same form as outside"]
+      });
+    };
+    MOVES.incline_walk = function () {
+      return runner(extend(WALK, { belt: 1, y: 0.22, slope: 3.4, v: 1.45, T: 0.94, H: 0.914, z: 0.345, lean: 8, th: [[0.35, 20], [0.7, 36]], kn: [[0.25, 64], [0.5, 60], [0.8, 26]], an: [[0.3, 3], [0.6, -5], [0.85, -4]] }), {
+        cues: [
+          { t: "Set the belt to a brisk walk, then add 4–8% incline", v: "tq", pins: [] },
+          { t: "Lean a little into the slope, back straight", v: "side", pins: ["chest", "hips"] },
+          { t: "Heel touches first, then push through the ball of the foot", v: "feet", pins: ["footL", "footR"] },
+          { t: "Don't hang on to the rails, swing your arms", v: "elbow", pins: ["elbowL"] },
+          { t: "Breathe faster, but keep talking possible", v: "front", pins: ["head"] }],
+        views: BELT, acts: ["128 steps a minute", "Incline 6%"]
+      });
+    };
+    /* an exercise bike: both feet follow the pedals around */
+    MOVES.bike_ride = function () {
+      var C = [0, 0.32, 0.10], R = 0.17, TT = 0.70, X = 0.125, SAD = 1.005;
+      function foot(q) { var p = q * TAU, deg = 13 - 10 * Math.sin(p) - 2 * Math.cos(p), c = Math.cos(deg * DEG), s = Math.sin(deg * DEG), P = [X, C[1] + R * Math.cos(p), C[2] + R * Math.sin(p)]; return { p: P, a: [X, P[1] + 0.022 + 0.08 * c + 0.105 * s, P[2] + 0.08 * s - 0.105 * c], deg: deg, c: c, s: s }; }
+      function leg(q, s) { var f = foot(q); return { a: [s * f.a[0], f.a[1], f.a[2]], fdir: [0, -f.s, f.c], up: [0, f.c, f.s], pole: [0.02 * s, 0.6, 1], toe: 0 }; }
+      function at(u) {
+        return { root: { p: [0, SAD + 0.095, -0.12], r: [16, 0, 1.2 * Math.sin(TAU * u)] }, lumbar: [7, -0.8 * Math.sin(TAU * u), 0], thorax: [5, -0.4 * Math.sin(TAU * u), 0], neck: [-8, 0, 0], head: [-10, 0, 0], sh: [0.01, 0],
+          arms: { g: [0.215, 1.27, 0.49], fwd: [0, 0.25, 1], pn: [-1, 0, 0], pole: [0.5, -0.8, -0.5], grip: GRIP }, legL: leg(u + 0.25, 1), legR: leg(u + 0.75, -1) };
+      }
+      return cycle(at, TT, {
+        end: 0.5, frame: { c: [0, 0.89, 0.10], r: 1.16 }, views: { tq: [58, 10, 1], front: [14, 8, 1], back: [180, 12, 1], grip: [50, 18, 0.5, "gripL"], elbow: [80, 8, 0.7, "chest"], spine: [90, 4, 0.85, "belly"], feet: [80, 6, 0.62, "hub"] },
+        cues: [
+          { t: "Set the saddle so your knee stays a little bent at the bottom", v: "side", pins: ["kneeL", "kneeR"] },
+          { t: "The ball of the foot sits on the pedal", v: "feet", pins: ["footL", "footR"] },
+          { t: "Light grip, soft elbows, low shoulders", v: "grip", pins: ["gripL", "gripR"] },
+          { t: "Turn the pedals 80 to 90 times a minute", v: "side", pins: ["footL"] },
+          { t: "Hips stay still on the saddle", v: "back", pins: ["hips"] },
+          { t: "Easy resistance: you can still talk", v: "tq", pins: ["head"] }],
+        heat: { p: ["quads", "glutes"], s: ["hams", "calves"], h: ["abs"] }, acts: ["85 turns a minute", "No impact on knees and shins"],
+        words: { key: 'The dashed line is the path of one foot · <u style="color:#30d158">green arrow</u> where it is going' },
+        build: function (scene, M) {
+          var g = new T.Group(), cr = [], pd = [], i; scene.add(g);
+          mesh(g, gPad(0.17, 0.06, 0.29, 0.028), M.pad, [0, SAD - 0.03, -0.13]); aim(stick(g, 0.024, M.steel), [0, SAD - 0.06, -0.14], [0, 0.55, -0.07]); aim(stick(g, 0.038, M.frame), [0, 0.60, -0.08], [0, 0.30, -0.03]);
+          mesh(g, gBox(0.09, 0.13, 0.62), M.frame, [0, 0.29, 0.20]); aim(stick(g, 0.036, M.frame), [0, 0.30, 0.44], [0, 1.13, 0.48]);
+          mesh(g, gCyl(0.235, 0.235, 0.06, 36), M.plate, [0, 0.31, 0.50], null, [0, 0, Math.PI / 2]); mesh(g, gCyl(0.06, 0.06, 0.07, 24), M.steel, [0, 0.31, 0.50], null, [0, 0, Math.PI / 2]);
+          [[0.52, 0.62], [0.46, -0.42]].forEach(function (q) { mesh(g, gBox(q[0], 0.05, 0.08), M.stack, [0, 0.025, q[1]]); aim(stick(g, 0.03, M.frame), [0, 0.04, q[1]], [0, 0.27, q[1] > 0 ? 0.46 : -0.05]); });
+          aim(stick(g, 0.016, M.steel), [-0.215, 1.17, 0.46], [0.215, 1.17, 0.46]); mesh(g, gPad(0.20, 0.03, 0.14, 0.012), M.plate, [0, 1.24, 0.52], null, [-0.7, 0, 0]);
+          [1, -1].forEach(function (s) { aim(stick(g, 0.016, M.pad), [s * 0.215, 1.16, 0.46], [s * 0.215, 1.36, 0.515]); cr.push(stick(g, 0.013, M.steel)); pd.push(mesh(g, gBox(0.095, 0.02, 0.09), M.rubber)); });
+          mesh(g, gCyl(0.05, 0.05, 0.17, 20), M.steel, C, null, [0, 0, Math.PI / 2]);
+          return function (K, u) {
+            K.J.hub = C;
+            for (i = 0; i < 2; i++) { var s = i ? -1 : 1, f = foot(u + (i ? 0.75 : 0.25)); aim(cr[i], [s * 0.075, C[1], C[2]], [s * 0.075, f.p[1], f.p[2]]); pd[i].position.set(s * X, f.p[1] + 0.012, f.p[2]); pd[i].rotation.x = f.deg * DEG; }
+          };
+        }
+      });
+    };
+  })();
+
   /* ───────── renderer shared by every stage: one WebGL context, copied into each stage's canvas ───────── */
   var STAT = { src: "", n: 0, sum: 0, slow: 0, gl: "" };
   var GLR = null, STAGES = [], raf = 0, last = 0, PAUSED = false, io = null, QUAL = { dpr: Math.min(window.devicePixelRatio || 1, 2), shadows: true, slow: 0, ss: 1.5, cap: 640 };
@@ -5607,7 +5924,7 @@
   SP.proj = function (p, v) { v.set(p[0], p[1], p[2]).project(this.cam3); return [(v.x * 0.5 + 0.5) * this.pw, (-v.y * 0.5 + 0.5) * this.ph, v.z]; };
   SP.drawMotion = function (x, d) {
     this._tg = [];
-    var P = this.paths(), self = this, v = new T.Vector3(), seg = this.seg, N = 40, fi = clamp(this.u, 0, 1) * N, col = seg === "return" ? COL.dn : COL.up;
+    var P = this.paths(), self = this, v = new T.Vector3(), seg = this.seg, N = 40, fi = (this.def.loop ? this.u % 1 : clamp(this.u, 0, 1)) * N, col = seg === "return" ? COL.dn : COL.up;
     var cpos = this.cam3.position, best = {};
     P.sel.forEach(function (tr) { var m = tr.pts[N / 2], dd = Math.hypot(m[0] - cpos.x, m[1] - cpos.y, m[2] - cpos.z); if (!best[tr.g] || dd < best[tr.g][0]) best[tr.g] = [dd, tr]; });
     P.sel.forEach(function (tr) {
