@@ -158,7 +158,7 @@
     },
     {
       goal: "your best 10 km", easy: [4, 8],
-      about: "Your best 10 km in 12 weeks, on about 45–65 km a week. Start here if you run 40 km a week or more, and 13 km in one go.",
+      about: "Your best 10 km in 12 weeks, on about 40–60 km a week. Start here if you run 40 km a week or more, and 13 km in one go.",
       mon: [8, 8, 9, 7, 9, 9, 10, 7, 10, 10, 8, 6], strides: [6, 6, 6, 5, 8, 8, 8, 5, 8, 8, 6, 4],
       tue: [[10, 1, 1], [6, 3, 2], ["hill", 10, 1], [6, 2, 2], [5, 4, 2.5], [12, 1, 1], ["hill", 12, 1], [5, 3, 2], [5, 4, 2.5], [4, 5, 3], [6, 2, 1.5], [5, 1, 2]],
       thu: [[1, 20], [1, 25], [2, 15], [1, 20], [1, 30], [2, 18], [2, 20], [1, 20], [1, 40], [2, 20], [1, 25], [1, 10]],

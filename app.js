@@ -737,6 +737,10 @@
     var l = dayLog(k, true); l.s = s; if (PLAN.run && s === "w") l.lv = S.level; touch(k);      // the weeks of the running plan count per level
     refreshAll(); renderStreak(); renderSelector(); renderRoad();
   }
+  function cheer() {
+    var st = streaks(); toast("Workout complete", st.cur > 1 ? st.cur + "-day streak. Keep it going." : "Streak started");
+    document.body.classList.add("pop"); setTimeout(function () { document.body.classList.remove("pop"); }, 1200);
+  }
   function select(k, keepMonth) {
     if (!validISO(k)) return;
     commitInput();
@@ -799,17 +803,14 @@
       rec.s[i][2] = rec.s[i][2] ? 0 : 1;
       var row = a.closest(".lr"), inp = $$("input", row); if (inp[0]) { rec.s[i][0] = inp[0].value; rec.s[i][1] = inp[1].value; }
       row.classList.toggle("done", !!rec.s[i][2]); a.setAttribute("aria-pressed", String(!!rec.s[i][2]));
-      touch(sel); refreshAll(); if (PLAN.run) logged(ex);
+      touch(sel); refreshAll(); if (PLAN.run) { if (rec.s[i][2] && runDone(sel)) cheer(); logged(ex); }
       if (rec.s[i][2] && sel === todayISO) { var e0 = exList(dayOf(sel)).filter(function (x) { return x.id === ex; })[0]; if (e0 && i < setsOf(e0) - 1) startRest(e0.r); }
       return;
     }
     if (act === "rest") { setStatus(sel, statusOf(sel) === "r" ? "" : "r"); return; }
     if (act === "finish") {
       if (statusOf(sel) === "w") { setStatus(sel, ""); return; }
-      setStatus(sel, "w");
-      var st = streaks(); toast("Workout complete", st.cur > 1 ? st.cur + "-day streak. Keep it going." : "Streak started");
-      document.body.classList.add("pop"); setTimeout(function () { document.body.classList.remove("pop"); }, 1200);
-      return;
+      setStatus(sel, "w"); cheer(); return;
     }
     if (act === "habit") { var h = dayLog(sel, true).h, hid = a.getAttribute("data-id"); h[hid] = h[hid] ? 0 : 1; touch(sel); a.classList.toggle("on", !!h[hid]); a.setAttribute("aria-pressed", String(!!h[hid])); return; }
     if (act === "view") {
@@ -1013,6 +1014,12 @@
     return w;
   }
   function weekOf(k) { return Math.min(weekCounted(k), PLAN.run.weeks(S.level)); }
+  /* a day is finished by itself once its run or walk is ticked off, or every set of the strength day */
+  function runDone(k) {
+    var x = (S.log[k] || {}).x || {}, p = progress(k), main = exList(dayOf(k)).filter(function (e) { return e.ses && e.ses.log === "km"; })[0];
+    if (k > todayISO || statusOf(k) === "w" || !p.sT || (main ? !((x[main.id] || { s: [] }).s[0] || [])[2] : p.sD < p.sT)) return false;
+    setStatus(k, "w"); return true;
+  }
   function weekText(k) { return "Week " + weekOf(k) + " of " + PLAN.run.weeks(S.level); }
   function setWeek(w) {
     var m = mondayOf(sel), all = S.wk || (S.wk = {}), set = {};
@@ -1171,7 +1178,7 @@
     if (all || (t >= 60 && !r.tick)) {
       x = dayLog(r.k, true).x; rec = x[r.id] || (x[r.id] = { s: [], rpe: "", note: "" }); if (!rec.s[0]) rec.s[0] = ["", "", 0];
       if (!r.tick && !rec.s[0][1]) rec.s[0][1] = fmt(t);
-      rec.s[0][2] = 1; touch(r.k); toast(r.n + " done", r.tick ? "" : "Now add your kilometres below.");
+      rec.s[0][2] = 1; touch(r.k); runDone(r.k); toast(r.n + " done", r.tick ? "" : "Now add your kilometres below.");
     }
     e = r.k === sel && $("#ex-" + r.id) && cardOf(r.id); if (!e) return;
     x = $("#ex-" + r.id); $(".ses", x).outerHTML = sesHTML(e); $(".log", x).outerHTML = runLog(e); syncAlt(x); soundBtns(); refreshAll();
