@@ -339,12 +339,12 @@
       '<h1 class="' + (d.word.length > 13 ? "long" : "") + '"><span class="grad">' + esc(d.word) + ".</span></h1>" +
       '<p class="lead">' + esc(d.muscles) + "</p>" +
       (d.rest ? '<p class="meta"><span>' + (PLAN.run ? "No running" : "No lifting") + '</span><span>10 min of easy stretching</span></p><div class="cta"><a class="btn primary" href="#cooldown" data-scroll="cooldown">Start stretching</a></div>'
-        : '<p class="meta"><span>' + (ses ? esc(ses.dose) : ex.length + " exercises</span><span>" + sets + " sets") + "</span><span>≈ " + estMin(ex) + " min</span>" + (PLAN.run ? "<span>" + weekText(sel) + "</span>" : "") + "</p>" +
+        : '<p class="meta"><span>' + (ses ? esc(ses.dose) : ex.length + " exercises" + (PLAN.run ? "" : "</span><span>" + sets + " sets")) + "</span><span>≈ " + estMin(ex) + " min</span>" + (PLAN.run ? "<span>" + weekText(sel) + "</span>" : "") + "</p>" +
           '<div class="cta"><a class="btn primary" href="#warmup" data-scroll="warmup">Start workout</a>' +
           '<button class="btn ghost" id="restBtn" data-act="rest"' + (future ? " disabled" : "") + "></button></div>") +
       '<p class="status" id="status" aria-live="polite"></p></div>' +
       '<div class="hero-card"><a class="hero-demo" href="#ex-' + first.id + '" ' + (d.rest ? 'data-act="sel" data-date="' + nx + '"' : 'data-scroll="ex-' + first.id + '"') + ' style="--ar:' + (first.ph !== 0 ? first.ar : 1.6) + '" aria-label="' + (d.rest ? "Tomorrow: " + esc(nd.title) : "Up first: " + esc(first.n)) + '">' + playerHTML(first, false) + host3d(first, true) +
-      '<span class="hd-cap"><small>' + (d.rest ? "Next · " + esc(nd.name) : "Up first") + "</small><b>" + esc(d.rest ? nd.title : first.n) + "</b><em>" + (d.rest ? esc(first.n) : ses ? esc(ses.dose) : "Tempo " + first.t.join("-")) + "</em></span></a>" +
+      '<span class="hd-cap"><small>' + (d.rest ? "Next · " + esc(nd.name) : "Up first") + "</small><b>" + esc(d.rest ? nd.title : first.n) + "</b><em>" + (first.ses ? esc(first.ses.dose) : d.rest ? esc(first.n) : "Tempo " + first.t.join("-")) + "</em></span></a>" +
       '<div class="hero-prog"><div class="rings-wrap">' + ringsSVG(d.rest) + '<div class="rings-c"><b id="ringPct">0%</b></div></div>' +
       '<ul class="legend">' + (d.rest ? "" : '<li><i style="background:var(--warm)"></i><span>Warm-up</span><b id="lgW"></b></li><li><i style="background:var(--accent)"></i><span>' + (ses ? "Workout" : "Sets") + '</span><b id="lgS"></b></li>') + '<li><i style="background:var(--cool)"></i><span>' + (d.rest ? "Stretches" : "Cool-down") + '</span><b id="lgC"></b></li></ul></div></div>';
   }
@@ -440,8 +440,9 @@
 
   /* ───────────── workout ───────────── */
   function lvlHTML(e) {
+    var tag = PLAN.run ? "div" : "button";      // in the running plan the level is about the runs, so the cards only show it
     return '<div class="lvl" role="group" aria-label="Training level">' + e.lv.map(function (n, i) {
-      return '<button class="lv' + (i === S.level ? " on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '"><small>' + G.LEVELS[i] + "</small><b>" + n[0] + " × " + esc(n[1]) + (e.timed ? " s" : "") + "</b><span>" + esc(fmtW(n[2], e.each)) + "</span>" + (e.per ? "<span>per " + e.per + "</span>" : "") + "</button>";
+      return "<" + tag + ' class="lv' + (i === S.level ? " on" : "") + (PLAN.run ? '"' + (i === S.level ? ' aria-current="true"' : "") : '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '"') + "><small>" + G.LEVELS[i] + "</small><b>" + n[0] + " × " + esc(n[1]) + (e.timed ? " s" : "") + "</b><span>" + esc(fmtW(n[2], e.each)) + "</span>" + (e.per ? "<span>per " + e.per + "</span>" : "") + "</" + tag + ">";
     }).join("") + "</div>";
   }
   function logHTML(e) {
@@ -557,7 +558,7 @@
     var d = dayOf(sel), ex = exList(d);
     ["warmup", "workout"].forEach(function (id) { $("#" + id).hidden = $('.gnav-links [data-scroll="' + id + '"]').hidden = !!d.rest; });
     if (d.rest) { $("#workBody").innerHTML = ""; return; }
-    $("#workTitle").textContent = d.title + ".";
+    $("#workTitle").textContent = d.title + "."; $("#workSub").textContent = d.work || PLAN.work;
     $("#workEye").textContent = d.name + " · " + (PLAN.run ? weekText(sel) : ex.length + " exercises · " + ex.reduce(function (a, e) { return a + setsOf(e); }, 0) + " sets");
     var seg = PLAN.run ? "" : '<div class="seg" role="group" aria-label="Training level">' + G.LEVELS.map(function (n, i) { return '<button class="' + (i === S.level ? "on" : "") + '" data-act="level" data-i="' + i + '" aria-pressed="' + (i === S.level) + '">' + n + "</button>"; }).join("") + "</div>";
     $("#workBody").innerHTML = '<div class="work-bar">' + seg + '<span class="count" id="setCount"></span></div>' + ex.map(function (e, i) { return e.ses ? runHTML(e, i) : exHTML(e, i); }).join("") +
@@ -1040,7 +1041,7 @@
       '<div class="wk-set" role="group" aria-label="Week of the plan"><button class="ic" data-act="wk" data-w="' + (w - 1) + '" aria-label="One week back"' + (w < 2 ? " disabled" : "") + ">" + I.minus + '</button><b role="status">' + weekText(sel) + '</b><button class="ic" data-act="wk" data-w="' + (w + 1) + '" aria-label="One week forward"' + (w >= n ? " disabled" : "") + ">" + I.plus + "</button></div></div>" +
       '<div class="tile road"><h3>Your long run each week</h3><p class="road-t" id="roadTip">' + tip(w) + "</p>" +
       '<div class="road-g" role="img" aria-label="Bar chart of the long run in each of the ' + n + ' weeks. The table below has every week.">' + long.map(function (x, i) {
-        return '<span class="rb' + (i + 1 === w ? " on" : "") + '" data-w="' + (i + 1) + '"><i style="--h:' + (x.v / top).toFixed(3) + '">' + (i + 1 === n ? '<em class="goal">10 km</em>' : i + 1 === w ? "<em>" + (lv ? x.v + " km" : x.v + " min") + "</em>" : "") + "</i><small>" + (i + 1) + "</small></span>";
+        return '<span class="rb' + (i + 1 === w ? " on" : "") + '" data-w="' + (i + 1) + '"><i style="--h:' + (x.v / top).toFixed(3) + '">' + (i + 1 === n ? '<em class="goal" style="--up:' + Math.max(1, long[i - 1].v / x.v).toFixed(3) + '">10 km</em>' : i + 1 === w ? "<em>" + (lv ? x.v + " km" : x.v + " min") + "</em>" : "") + "</i><small>" + (i + 1) + "</small></span>";
       }).join("") + "</div>" +
       '<p class="mini">' + (over ? "<b>You finished this level.</b> " + (lv < 2 ? "Switch to " + G.LEVELS[lv + 1] + " to get faster, or start this level again." : "Start it again, with your new speeds.")
         : "Finish 4 of the 6 workouts in a week and the plan moves on. Otherwise the week comes again. " + (m > now ? "This is a look ahead." : (m === now ? "This week: " : "In this week: ") + done + " of 6 done.")) + "</p>" +
@@ -1061,7 +1062,7 @@
   function speedForm() {
     var b = S.best; if (b) bestKm = b[0];
     return '<div class="spd-f"><div class="seg" role="group" aria-label="Distance">' + [5, 10].map(function (k) { return '<button data-act="bestkm" data-x="' + k + '" class="' + (k === bestKm ? "on" : "") + '" aria-pressed="' + (k === bestKm) + '">' + k + " km</button>"; }).join("") + "</div>" +
-      '<label><input id="bestM" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="–" value="' + (b ? Math.floor(b[1] / 60) : "") + '" aria-label="Minutes"><small>min</small></label><label><input id="bestS" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="00" value="' + (b ? pad(b[1] % 60) : "") + '" aria-label="Seconds"><small>s</small></label></div>';
+      '<div class="spd-t"><label><input id="bestM" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="–" value="' + (b ? Math.floor(b[1] / 60) : "") + '" aria-label="Minutes"><small>min</small></label><label><input id="bestS" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="00" value="' + (b ? pad(b[1] % 60) : "") + '" aria-label="Seconds"><small>s</small></label></div></div>';
   }
   function speedOut(wrong) {
     var p = paces(), box = function (a, b) { return "<div><b>" + a + "</b><span>" + b + "</span></div>"; };

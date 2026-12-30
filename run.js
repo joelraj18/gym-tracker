@@ -233,7 +233,7 @@
     },
     3: function (T, lv, w) {
       var less = T.easy.indexOf(w + 1) >= 0 || w + 1 === T.sat.length ? 1 : 0;
-      return { title: "Strength", muscles: "Glutes · Quads · Hamstrings · Calves · Core", ex: [
+      return { title: "Strength", muscles: "Glutes · Quads · Hamstrings · Calves · Core", work: "Each demo plays at the exercise’s own tempo. The first number is the move, the second the hold and the third the return. Pick a weight that leaves 2 good reps in the tank, and log every set.", ex: [
         lift("goblet_squat", [[3, "10", "8–14"], [3, "8–10", "16–26"], [3, "8", "26–36"]], less),
         lift("db_rdl", [[3, "10", "6–10"], [3, "8–10", "14–20"], [3, "8", "22–32"]], less, { each: 1, alt: ["db_glute_bridge", "sumo_squat", "leg_curl~2"].map(G.altRow) }),
         lift("split_squat", [[3, "8", "0–6"], [3, "8–10", "8–14"], [3, "8", "16–24"]], less),
@@ -343,7 +343,7 @@
     id: "running", key: "gymrun.v1", name: "Running", accent: "tue", cover: "easy_run", cam: [58, 8, 0.86], days: DAYS, warm: WARM, demo: G.PLANS[1].demo,
     run: { stages: STAGES, day: day, long: long, week: week, weeks: function (lv) { return STAGES[lv].sat.length; } }, book: BOOK, habits: HABITS,
     tag: "6 workouts a week · 3 levels", head: "Run 10 km, then run it faster", about: "Build up from your first running minutes to 10 km without stopping. Then get faster with easy runs, intervals, hills and tempo. One strength day, and Sunday off.",
-    work: "Start the timer and follow it. Then log your kilometres and minutes.",
+    work: "Start the timer when you go. Then log your kilometres and minutes.",
     hand: "How the weeks build, how hard to run, and when to stop.",
     before: "Before you start · 5 min", warmSub: "Loosen your hips, knees and ankles, so that the first minutes feel easier. Every demo loops on its own, so you can follow along.",
     after: "After your workout · 5–10 min", coolSub: "Stretches for the muscles that worked hardest.",
