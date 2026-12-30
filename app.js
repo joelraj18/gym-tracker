@@ -1027,8 +1027,16 @@
     Object.keys(all[S.level] || {}).forEach(function (x) { if (x < m) set[x] = all[S.level][x]; });      // the weeks after this one follow it again
     set[m] = w; all[S.level] = set; touchPrefs(); inPlace(renderAll);
   }
-  /* redraw the page without moving the plan overview on the screen */
-  function inPlace(draw) { var el = $("#roadSec"), y = el.getBoundingClientRect().top; draw(); window.scrollBy(0, el.getBoundingClientRect().top - y); }
+  /* redraw the page without moving the plan overview on the screen. The button that was used keeps the focus */
+  function inPlace(draw) {
+    var el = $("#roadSec"), y = el.getBoundingClientRect().top, a = document.activeElement, act = el.contains(a) && a.getAttribute("data-act"), i = -1;
+    function same() { return [].slice.call(el.querySelectorAll('[data-act="' + act + '"]')); }
+    if (act) i = same().indexOf(a);
+    draw(); window.scrollBy(0, el.getBoundingClientRect().top - y);
+    if (i < 0) return;
+    a = same()[i]; if (!a || a.disabled) a = same().filter(function (x) { return !x.disabled; })[0];
+    if (a) a.focus({ preventScroll: true });
+  }
 
   function renderRoad() {
     var run = PLAN.run, sec = $("#roadSec"); sec.hidden = !run; if (!run) return;
@@ -1182,7 +1190,9 @@
       rec.s[0][2] = 1; touch(r.k); runDone(r.k); toast(r.n + " done", r.tick ? "" : "Now add your kilometres below.");
     }
     e = r.k === sel && $("#ex-" + r.id) && cardOf(r.id); if (!e) return;
-    x = $("#ex-" + r.id); $(".ses", x).outerHTML = sesHTML(e); $(".log", x).outerHTML = runLog(e); syncAlt(x); soundBtns(); refreshAll();
+    x = $("#ex-" + r.id); var mine = $(".ses", x).contains(document.activeElement);
+    $(".ses", x).outerHTML = sesHTML(e); $(".log", x).outerHTML = runLog(e); syncAlt(x); soundBtns(); refreshAll();
+    if (mine) $('.ses [data-act="run"]', x).focus({ preventScroll: true });
   }
   function skipRun() { var p = stepAt(ranFor()), rest = RUN.q[p[0]][1] - p[1]; RUN.had = ranFor() + rest; RUN.cut += rest; RUN.at = Date.now(); saveRun(); tickRun(); }
   function drawRun() {

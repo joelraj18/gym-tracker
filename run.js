@@ -79,7 +79,7 @@
     },
     tempo_run: {
       n: "Tempo Run", eq: "Flat route or treadmill",
-      st: ["Start the timer and jog easily for 10 minutes.", "Speed up to strong but in control: a few words at a time.", "Hold that speed for the whole block.", "Two blocks? Jog slowly for 2 minutes between them.", "Jog easily at the end until the timer is done."],
+      st: ["Start the timer and jog easily for 10 minutes.", "Speed up to strong but in control: a few words at a time.", "Hold that speed for the whole block.", "Jog slowly for 2 minutes between the blocks.", "Jog easily at the end until the timer is done."],
       ok: ["The same speed from start to finish", "You finish tired, not empty", "Quick, light feet", "Deep, steady breaths"],
       no: ["Starting too fast and fading", "Turning it into a race", "Tight fists and raised shoulders", "Skipping the easy warm-up"],
       alt: [INDOOR, BIKE]
@@ -244,7 +244,7 @@
     4: function (T, lv, w) {
       if (!lv) return { title: "Steady Run", muscles: T.thu[w][0] === 1 ? "Running without a break" : "Longer running blocks", ex: [T.thu[w][0] === 1 ? card("steady_run", runWalk(T.thu[w])) : card("run_walk", runWalk(T.thu[w]))],
         tips: [["Effort", "You can talk, but you’d rather not sing."], ["Focus", "Keep going, however slowly. Running without a break matters more than speed."], ["Tip", "Out of breath? Slow down before you stop."]] };
-      return { title: "Tempo", muscles: "The speed you can hold", ex: [card("tempo_run", tempo(lv, T.thu[w]))],
+      return { title: "Tempo", muscles: "The speed you can hold", ex: [card("tempo_run", tempo(lv, T.thu[w]), T.thu[w][0] === 1 ? { st: X.tempo_run.st.filter(function (t) { return !/between the blocks/.test(t); }) } : {})],
         tips: [["Effort", "About 7 of 10. A few words at a time."], ["Focus", "Learn the speed you can hold for a long time. This is what makes your 10 km faster."], ["Tip", "The start always feels too easy. Check your speed after 5 minutes, not after one."]] };
     },
     5: function (T, lv, w) {
