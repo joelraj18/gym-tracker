@@ -1,4 +1,4 @@
-/* Gym Tracker — the three plans.
+/* Gym Tracker — the three gym plans. Running is in run.js.
    7-Day Gym is the plan in data.js, used exactly as it is there. 6-Day Gym (the classic split) and Dumbbells Only were added
    later: their extra exercises, days and tips are in this file. Each plan keeps its own log, saved under its `key`.
 
@@ -585,7 +585,7 @@
   [SIX, DUMB].forEach(function (days) { days.forEach(function (d) { d.ex.forEach(function (x) { if (Array.isArray(x) && x[1].alt) x[1].alt = x[1].alt.map(row); }); }); });
 
   /* Corrected takes on the original 3D demos: full lock-outs, straight arms at the start, straight wrists, one arm where the exercise says one arm, bodies on the pads instead of in them.
-     All three plans use them (`demo: BETTER` below). The originals are still in gym3d.js: leave out a line here to get one back. */
+     All plans use them (`demo: BETTER` below). The originals are still in gym3d.js: leave out a line here to get one back. */
   var BETTER = {
     "push_up": "classic_push_up", "push_up~0": "incline_push_up", "cable_pushdown~2": "close_push_up",
     "db_overhead_press": "db_shoulder_press", "db_overhead_press~0": "machine_shoulder_press", "db_overhead_press~1": "barbell_ohp",
